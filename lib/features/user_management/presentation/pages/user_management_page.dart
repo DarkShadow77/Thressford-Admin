@@ -22,6 +22,9 @@ import '../../../referral_management/presentation/bloc/referral_bloc.dart';
 import '../../../settings/data/models/admin_enum.dart';
 import '../bloc/users_bloc.dart';
 import 'user_management_details_page.dart';
+import '../../../../app/view/widgets/state/async_list.dart';
+import '../../../../app/view/widgets/state/empty_state.dart';
+import '../../../../app/view/widgets/loading/skeleton.dart';
 
 class UserManagementPage extends StatefulWidget {
   const UserManagementPage({super.key});
@@ -47,7 +50,7 @@ class _UserManagementPageState extends State<UserManagementPage> {
   void initState() {
     super.initState();
     final userBloc = context.read<UsersBloc>();
-    users = userBloc.state.users;
+    users = userBloc.state.users.where((u) => !u.isDeleted).toList();
     userBloc.add(GetAllUsersEvent());
     context.read<ReferralBloc>().add(GetAllReferralEvent());
     final profileBloc = context.read<DashboardBloc>();
@@ -57,36 +60,43 @@ class _UserManagementPageState extends State<UserManagementPage> {
     searchData.addAll(users);
   }
 
-  void search() {
-    setState(() {
-      searchData = users.where((users) {
-        // Text search
-        bool matchesSearch =
-            searchText.isEmpty ||
-            users.fullName.toLowerCase().contains(searchText.toLowerCase()) ||
-            users.email.toLowerCase().contains(searchText.toLowerCase()) ||
-            users.phone.toString().contains(searchText) ||
-            users.bankName.toLowerCase().contains(searchText.toLowerCase()) ||
-            users.acctName.toLowerCase().contains(searchText.toLowerCase());
-
-        // Type/Status filter
-        bool matchesType =
-            filterType.isEmpty ||
-            users.status.statusString.toLowerCase() == filterType.toLowerCase();
-
-        return matchesSearch && matchesType;
-      }).toList();
-    });
+  void _clearFilters() {
+    _inputController.clear();
+    searchText = "";
+    filterType = "";
+    search();
   }
+
+  void _applyFilters() {
+    searchData = users.where((users) {
+      // Text search
+      bool matchesSearch =
+          searchText.isEmpty ||
+          users.fullName.toLowerCase().contains(searchText.toLowerCase()) ||
+          users.email.toLowerCase().contains(searchText.toLowerCase()) ||
+          users.phone.toString().contains(searchText) ||
+          users.bankName.toLowerCase().contains(searchText.toLowerCase()) ||
+          users.acctName.toLowerCase().contains(searchText.toLowerCase());
+
+      // Type/Status filter
+      bool matchesType =
+          filterType.isEmpty ||
+          users.status.statusString.toLowerCase() == filterType.toLowerCase();
+
+      return matchesSearch && matchesType;
+    }).toList();
+  }
+
+  void search() => setState(_applyFilters);
 
   @override
   Widget build(BuildContext context) {
     return BlocBuilder<UsersBloc, UsersState>(
       builder: (context, state) {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          users = state.users;
-          search();
-        });
+        final loading = state.isFirstLoad;
+        final error = state.loadError;
+        users = state.users.where((u) => !u.isDeleted).toList();
+        _applyFilters();
         return BlocBuilder<ReferralBloc, ReferralState>(
           builder: (context, state) {
             referrals = state.referral;
@@ -142,16 +152,20 @@ class _UserManagementPageState extends State<UserManagementPage> {
                                     style: TextStyles.bodySemiBold16(context),
                                   ),
                                 ),
-                                RichText(
-                                  text: TextSpan(
-                                    text:
-                                        "${searchData.length} total user${searchData.length != 1 ? 's' : ''}",
-                                    style: TextStyles.bodyRegular16(
-                                      context,
-                                      opacity: .75,
-                                    ),
-                                  ),
-                                ),
+                                loading
+                                    ? const Shimmer(
+                                        child: Bone(width: 120, height: 19),
+                                      )
+                                    : RichText(
+                                        text: TextSpan(
+                                          text:
+                                              "${searchData.length} total user${searchData.length != 1 ? 's' : ''}",
+                                          style: TextStyles.bodyRegular16(
+                                            context,
+                                            opacity: .75,
+                                          ),
+                                        ),
+                                      ),
                               ],
                             ),
                           ),
@@ -278,44 +292,30 @@ class _UserManagementPageState extends State<UserManagementPage> {
                         ],
                       ),
                       Expanded(
-                        child: searchData.isEmpty
-                            ? Center(
-                                child: Column(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    Icon(
-                                      Icons.search_off,
-                                      size: 48.sp,
-                                      color: AppColors.dynamic50,
-                                    ),
-                                    SizedBox(height: 16.h),
-                                    Text(
-                                      "No Users found",
-                                      style: TextStyles.bodyRegular16(
-                                        context,
-                                        opacity: 0.5,
-                                      ),
-                                    ),
-                                  ],
+                        child: AsyncList(
+                          loading: loading,
+                          error: error,
+                          onRetry: () =>
+                              context.read<UsersBloc>().add(GetAllUsersEvent()),
+                          skeleton: const UserSkeleton(),
+                          empty: users.isEmpty
+                              ? EmptyState(
+                                  asset: AssetsSvgIcons.userGroup,
+                                  title: "No users yet",
+                                  message:
+                                      "People who sign up will appear here.",
+                                )
+                              : EmptyState.noResults(
+                                  actionLabel: "Clear filters",
+                                  onAction: _clearFilters,
                                 ),
-                              )
-                            : ListView.separated(
-                                itemCount: searchData.length,
-                                physics: BouncingScrollPhysics(
-                                  parent: AlwaysScrollableScrollPhysics(),
-                                ),
-                                padding: EdgeInsets.symmetric(vertical: 32.h),
-                                itemBuilder: (context, index) {
-                                  final user = searchData[index];
-                                  return UsersTile(
-                                    user: user,
-                                    referrals: referrals,
-                                    currentRole: currentRole,
-                                  );
-                                },
-                                separatorBuilder: (_, _) =>
-                                    SizedBox(height: 16.h),
-                              ),
+                          itemCount: searchData.length,
+                          itemBuilder: (context, index) => UsersTile(
+                            user: searchData[index],
+                            referrals: referrals,
+                            currentRole: currentRole,
+                          ),
+                        ),
                       ),
                     ],
                   ),
@@ -393,7 +393,9 @@ class UsersTile extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       text: TextSpan(
-                        text: user.fullName.substring(0, 1),
+                        text: user.fullName.isEmpty
+                            ? "?"
+                            : user.fullName.substring(0, 1),
                         style: TextStyles.normalRegular14(context),
                       ),
                     ),
@@ -429,17 +431,18 @@ class UsersTile extends StatelessWidget {
                           ),
                         ],
                       ),
-                      RichText(
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        text: TextSpan(
-                          text: user.phone,
-                          style: TextStyles.smallRegular12(
-                            context,
-                            opacity: .65,
+                      if (user.phone.trim().isNotEmpty)
+                        RichText(
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          text: TextSpan(
+                            text: user.phone,
+                            style: TextStyles.smallRegular12(
+                              context,
+                              opacity: .65,
+                            ),
                           ),
                         ),
-                      ),
 
                       Row(
                         spacing: 16.w,

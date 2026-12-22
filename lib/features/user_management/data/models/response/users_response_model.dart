@@ -19,6 +19,7 @@ class UsersModel {
   final String verifyStat;
   final int totalReferrals;
   final int totalEarnings;
+  final bool isDeleted;
 
   UsersModel({
     required this.id,
@@ -35,6 +36,7 @@ class UsersModel {
     required this.verifyStat,
     required this.totalReferrals,
     required this.totalEarnings,
+    this.isDeleted = false,
   });
 
   factory UsersModel.fromJson(Map<String, dynamic> json) {
@@ -58,6 +60,7 @@ class UsersModel {
       verifyStat: parseString(json['verify_stat']),
       totalReferrals: parseInt(json['total_referrals']),
       totalEarnings: parseInt(json['total_earnings']),
+      isDeleted: parseBool(json['is_delete']),
     );
   }
 

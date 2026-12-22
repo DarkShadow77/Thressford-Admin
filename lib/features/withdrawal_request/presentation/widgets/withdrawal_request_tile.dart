@@ -22,7 +22,7 @@ class WithdrawalRequestTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    UsersModel? user = context.read<UsersBloc>().state.users.firstWhereOrNull(
+    UsersModel? user = context.watch<UsersBloc>().state.users.firstWhereOrNull(
       (e) => e.id.toLowerCase() == transaction.userId.toLowerCase(),
     );
     final isPending = transaction.status == PaymentStatus.pending;

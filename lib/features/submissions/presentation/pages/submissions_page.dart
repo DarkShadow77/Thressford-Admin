@@ -10,6 +10,10 @@ import '../../../../app/styles/text_styles.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../referral_management/presentation/bloc/referral_bloc.dart';
 import '../widgets/submission_tile.dart';
+import '../../../../app/view/widgets/state/async_list.dart';
+import '../../../../app/view/widgets/state/empty_state.dart';
+import '../../../../app/view/widgets/loading/skeleton.dart';
+import '../../../../core/constants/app_assets.dart';
 
 class SubmissionPage extends StatefulWidget {
   const SubmissionPage({super.key});
@@ -100,16 +104,20 @@ class _SubmissionPageState extends State<SubmissionPage>
                                     style: TextStyles.bodySemiBold16(context),
                                   ),
                                 ),
-                                RichText(
-                                  text: TextSpan(
-                                    text:
-                                        "${formatAmount(submissions.length)} submissions",
-                                    style: TextStyles.bodyRegular16(
-                                      context,
-                                      opacity: .75,
-                                    ),
-                                  ),
-                                ),
+                                state.isFirstLoad
+                                    ? const Shimmer(
+                                        child: Bone(width: 120, height: 19),
+                                      )
+                                    : RichText(
+                                        text: TextSpan(
+                                          text:
+                                              "${formatAmount(submissions.length)} submissions",
+                                          style: TextStyles.bodyRegular16(
+                                            context,
+                                            opacity: .75,
+                                          ),
+                                        ),
+                                      ),
                               ],
                             ),
                           ),
@@ -177,14 +185,20 @@ class _SubmissionPageState extends State<SubmissionPage>
                       TabViewWidget(
                         status: AppReferralStatus.pending,
                         submissions: submissions,
+                        loading: state.isFirstLoad,
+                        error: state.loadError,
                       ),
                       TabViewWidget(
                         status: AppReferralStatus.approved,
                         submissions: submissions,
+                        loading: state.isFirstLoad,
+                        error: state.loadError,
                       ),
                       TabViewWidget(
                         status: AppReferralStatus.denied,
                         submissions: submissions,
+                        loading: state.isFirstLoad,
+                        error: state.loadError,
                       ),
                     ],
                   ),
@@ -203,26 +217,55 @@ class TabViewWidget extends StatelessWidget {
     super.key,
     required this.status,
     required this.submissions,
+    required this.loading,
+    required this.error,
   });
 
   final AppReferralStatus status;
   final List<ReferralModel> submissions;
+  final bool loading;
+  final String? error;
 
   List<ReferralModel> get filteredSubmission =>
       submissions.where((element) => element.appStatus == status).toList();
 
   @override
   Widget build(BuildContext context) {
-    return ListView.separated(
-      itemCount: filteredSubmission.length,
-      physics: BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
+    final items = filteredSubmission;
+    final (asset, color, title, message) = switch (status) {
+      AppReferralStatus.pending => (
+        AssetsSvgIcons.clock,
+        AppColors.orange,
+        "You're all caught up",
+        "New submissions waiting for approval will appear here.",
+      ),
+      AppReferralStatus.approved => (
+        AssetsSvgIcons.checkCircle,
+        AppColors.green,
+        "Nothing approved yet",
+        "Submissions you approve will appear here.",
+      ),
+      AppReferralStatus.denied => (
+        AssetsSvgIcons.note,
+        AppColors.error,
+        "Nothing denied",
+        "Submissions you deny will appear here.",
+      ),
+    };
+    return AsyncList(
+      loading: loading,
+      error: error,
+      onRetry: () => context.read<ReferralBloc>().add(GetAllReferralEvent()),
       padding: EdgeInsets.symmetric(vertical: 20.h, horizontal: 20.w),
-      itemBuilder: (context, index) {
-        final submission = filteredSubmission[index];
-
-        return SubmissionTile(submission: submission);
-      },
-      separatorBuilder: (_, _) => SizedBox(height: 16.h),
+      skeleton: const ReferralSkeleton(showAmount: false, showButtons: true),
+      empty: EmptyState(
+        asset: asset,
+        color: color,
+        title: title,
+        message: message,
+      ),
+      itemCount: items.length,
+      itemBuilder: (context, index) => SubmissionTile(submission: items[index]),
     );
   }
 }

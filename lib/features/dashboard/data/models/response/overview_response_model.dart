@@ -15,6 +15,13 @@ class OverviewModel {
     required this.totalPaidSum,
   });
 
+  bool get isEmpty =>
+      totalUsers == 0 &&
+      totalReferrals == 0 &&
+      pendingCommissions == 0 &&
+      paidCommissions == 0 &&
+      totalPaidSum == 0;
+
   factory OverviewModel.fromJson(Map<String, dynamic> json) {
     return OverviewModel(
       totalUsers: parseInt(json['total_users']),

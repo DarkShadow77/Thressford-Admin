@@ -3,7 +3,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_svg/svg.dart';
 import 'package:get/get.dart';
-import 'package:liquid_glass_renderer/liquid_glass_renderer.dart';
 import 'package:thressford_admin/app/view/widgets/loading/outer_loading.dart';
 import 'package:thressford_admin/core/utils/helpers.dart';
 import 'package:thressford_admin/features/referral_management/data/models/referral_status_enum.dart';
@@ -17,6 +16,10 @@ import '../../../../core/constants/app_colors.dart';
 import '../../../../core/utils/ui_tool_mix.dart';
 import '../../../referral_management/presentation/bloc/referral_bloc.dart';
 import '../../../referral_management/presentation/widgets/referral_tile.dart';
+import '../../../../app/view/widgets/state/async_list.dart';
+import '../../../../app/view/widgets/state/empty_state.dart';
+import '../../../../app/view/widgets/loading/skeleton.dart';
+import '../../../../app/view/widgets/motion/motion.dart';
 
 class UserReferralsPage extends StatefulWidget {
   const UserReferralsPage({super.key, required this.param});
@@ -49,27 +52,23 @@ class _UserReferralsPageState extends State<UserReferralsPage>
     referralBloc.add(GetAllReferralEvent());
   }
 
-  void search() {
-    setState(() {
-      searchData = userReferrals.where((referral) {
-        // Text search
-        bool matchesSearch =
-            searchText.isEmpty ||
-            referral.fullName.toLowerCase().contains(
-              searchText.toLowerCase(),
-            ) ||
-            referral.email.toLowerCase().contains(searchText.toLowerCase()) ||
-            referral.course.toLowerCase().contains(searchText.toLowerCase()) ||
-            referral.country.toLowerCase().contains(searchText.toLowerCase()) ||
-            referral.expectedCommission.toString().contains(searchText) ||
-            referral.referredBy.toLowerCase().contains(
-              searchText.toLowerCase(),
-            );
+  void _applyFilters() {
+    searchData = userReferrals.where((referral) {
+      // Text search
+      bool matchesSearch =
+          searchText.isEmpty ||
+          referral.fullName.toLowerCase().contains(searchText.toLowerCase()) ||
+          referral.email.toLowerCase().contains(searchText.toLowerCase()) ||
+          referral.course.toLowerCase().contains(searchText.toLowerCase()) ||
+          referral.country.toLowerCase().contains(searchText.toLowerCase()) ||
+          referral.expectedCommission.toString().contains(searchText) ||
+          referral.referredBy.toLowerCase().contains(searchText.toLowerCase());
 
-        return matchesSearch;
-      }).toList();
-    });
+      return matchesSearch;
+    }).toList();
   }
+
+  void search() => setState(_applyFilters);
 
   void _loadingReferralState(BuildContext context, ReferralLoadingState state) {
     if (state.type == ReferralType.updateEnrollStatus) {
@@ -110,12 +109,10 @@ class _UserReferralsPageState extends State<UserReferralsPage>
         }
       },
       builder: (context, state) {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          userReferrals = state.referral
-              .where((e) => e.referer == widget.param.user.id)
-              .toList();
-          search();
-        });
+        userReferrals = state.referral
+            .where((e) => e.referer == widget.param.user.id)
+            .toList();
+        _applyFilters();
         return Scaffold(
           body: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -218,39 +215,38 @@ class _UserReferralsPageState extends State<UserReferralsPage>
                         Expanded(
                           child: _buildContainer(
                             context,
-                            value: formatAmount(userReferrals.length),
+                            loading: state.isFirstLoad,
+                            value: userReferrals.length,
                             title: "Total",
                           ),
                         ),
                         Expanded(
                           child: _buildContainer(
                             context,
-                            value: formatAmount(
-                              userReferrals
-                                  .where(
-                                    (e) =>
-                                        e.enrollStatus ==
-                                        EnrollReferralStatus.paid,
-                                  )
-                                  .toList()
-                                  .length,
-                            ),
+                            loading: state.isFirstLoad,
+                            value: userReferrals
+                                .where(
+                                  (e) =>
+                                      e.commissionStatus ==
+                                      CommissionStatus.paid,
+                                )
+                                .toList()
+                                .length,
                             title: "Paid",
                           ),
                         ),
                         Expanded(
                           child: _buildContainer(
                             context,
-                            value: formatAmount(
-                              userReferrals
-                                  .where(
-                                    (e) =>
-                                        e.enrollStatus !=
-                                        EnrollReferralStatus.paid,
-                                  )
-                                  .toList()
-                                  .length,
-                            ),
+                            loading: state.isFirstLoad,
+                            value: userReferrals
+                                .where(
+                                  (e) =>
+                                      e.commissionStatus ==
+                                      CommissionStatus.pending,
+                                )
+                                .toList()
+                                .length,
                             title: "Pending",
                           ),
                         ),
@@ -278,45 +274,40 @@ class _UserReferralsPageState extends State<UserReferralsPage>
                         },
                       ),
                       Expanded(
-                        child: searchData.isEmpty
-                            ? Center(
-                                child: Column(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    Icon(
-                                      Icons.search_off,
-                                      size: 48.sp,
-                                      color: AppColors.dynamic50,
-                                    ),
-                                    SizedBox(height: 16.h),
-                                    Text(
-                                      "No referrals found",
-                                      style: TextStyles.bodyRegular16(
-                                        context,
-                                        opacity: 0.5,
-                                      ),
-                                    ),
-                                  ],
+                        child: AsyncList(
+                          loading: state.isFirstLoad,
+                          error: state.loadError,
+                          onRetry: () => context.read<ReferralBloc>().add(
+                            GetAllReferralEvent(),
+                          ),
+                          padding: EdgeInsets.only(
+                            top: 32.h,
+                            bottom:
+                                32.h +
+                                MediaQuery.of(context).viewPadding.bottom,
+                          ),
+                          skeleton: const ReferralSkeleton(showEdit: true),
+                          empty: userReferrals.isEmpty
+                              ? EmptyState(
+                                  asset: AssetsSvgIcons.stickyNote,
+                                  color: AppColors.orange,
+                                  title: "No referrals yet",
+                                  message:
+                                      "This user hasn't referred anyone so far.",
+                                )
+                              : EmptyState.noResults(
+                                  message: "Try a different search.",
+                                  actionLabel: "Clear search",
+                                  onAction: () {
+                                    _inputController.clear();
+                                    searchText = "";
+                                    search();
+                                  },
                                 ),
-                              )
-                            : ListView.separated(
-                                itemCount: searchData.length,
-                                physics: BouncingScrollPhysics(
-                                  parent: AlwaysScrollableScrollPhysics(),
-                                ),
-                                padding: EdgeInsets.only(
-                                  top: 32.h,
-                                  bottom:
-                                      32.h +
-                                      MediaQuery.of(context).viewPadding.bottom,
-                                ),
-                                itemBuilder: (context, index) {
-                                  final referral = searchData[index];
-                                  return ReferralTile(referral: referral);
-                                },
-                                separatorBuilder: (_, _) =>
-                                    SizedBox(height: 16.h),
-                              ),
+                          itemCount: searchData.length,
+                          itemBuilder: (context, index) =>
+                              ReferralTile(referral: searchData[index]),
+                        ),
                       ),
                     ],
                   ),
@@ -332,45 +323,42 @@ class _UserReferralsPageState extends State<UserReferralsPage>
   Widget _buildContainer(
     BuildContext context, {
     required String title,
-    required String value,
+    required int value,
+    required bool loading,
   }) {
-    return LiquidGlassLayer(
-      settings: LiquidGlassSettings(lightAngle: 10, ambientStrength: .3),
-      child: LiquidGlass(
-        shape: LiquidRoundedSuperellipse(borderRadius: 14.r),
-        child: Container(
-          padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 16.h),
-          decoration: BoxDecoration(
-            color: Color(0xffEBECED).withValues(alpha: .12),
-            borderRadius: BorderRadius.circular(14.r),
-          ),
-          child: Column(
-            spacing: 4.h,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              RichText(
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                text: TextSpan(
-                  text: value,
+    return Container(
+      padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 16.h),
+      decoration: BoxDecoration(
+        color: Color(0xffEBECED).withValues(alpha: .12),
+        borderRadius: BorderRadius.circular(14.r),
+      ),
+      child: Column(
+        spacing: 4.h,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          loading
+              ? const Shimmer(
+                  color: AppColors.white,
+                  child: Bone(width: 32, height: 28),
+                )
+              : AnimatedCount(
+                  value: value,
+                  format: formatAmount,
                   style: TextStyles.bigTitleSemiBold24(
                     context,
                   ).copyWith(color: AppColors.white),
                 ),
-              ),
-              RichText(
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                text: TextSpan(
-                  text: title,
-                  style: TextStyles.smallRegular12(
-                    context,
-                  ).copyWith(color: AppColors.white),
-                ),
-              ),
-            ],
+          RichText(
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            text: TextSpan(
+              text: title,
+              style: TextStyles.smallRegular12(
+                context,
+              ).copyWith(color: AppColors.white),
+            ),
           ),
-        ),
+        ],
       ),
     );
   }

@@ -14,6 +14,24 @@ class UsersState extends Equatable {
 
   const UsersState({required this.users});
 
+  /// True until the first load finishes; refreshes keep showing old data.
+  bool get isFirstLoad {
+    final state = this;
+    return users.isEmpty &&
+        (state is UsersInitialState ||
+            state is UsersLoadingState && state.type == UsersType.getAllUsers);
+  }
+
+  /// The error to show when loading failed and there is nothing to display.
+  String? get loadError {
+    final state = this;
+    return users.isEmpty &&
+            state is UsersFailureState &&
+            state.type == UsersType.getAllUsers
+        ? state.message
+        : null;
+  }
+
   UsersState copyWith({List<UsersModel>? users}) {
     return UsersState(users: users ?? this.users);
   }

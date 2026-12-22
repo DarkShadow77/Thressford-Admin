@@ -26,6 +26,7 @@ class ReferralModel {
   final String createdAt;
   final String? updatedAt;
   final String? enrollModDate;
+  final String? commissionDate;
 
   ReferralModel({
     required this.id,
@@ -49,6 +50,7 @@ class ReferralModel {
     required this.createdAt,
     this.updatedAt,
     this.enrollModDate,
+    this.commissionDate,
   });
 
   factory ReferralModel.fromJson(Map<String, dynamic> json) {
@@ -86,8 +88,13 @@ class ReferralModel {
       ),
       updatedAt: parseStringNullable(json['mod_date']),
       enrollModDate: parseStringNullable(json['enroll_mod_date']),
+      commissionDate: parseStringNullable(json['comm_date']),
     );
   }
+
+  /// When the commission was paid, falling back to the closest known date.
+  String get paidDate =>
+      commissionDate ?? enrollModDate ?? updatedAt ?? createdAt;
 
   factory ReferralModel.empty() {
     return ReferralModel(
@@ -137,6 +144,7 @@ class ReferralModel {
       'comm_stat': commissionStatus.statusString,
       'mod_date': updatedAt,
       'enroll_mod_date': enrollModDate,
+      'comm_date': commissionDate,
     };
   }
 

@@ -8,6 +8,25 @@ class DashboardState extends Equatable {
 
   const DashboardState({required this.profile, required this.overview});
 
+  /// True until the first overview arrives; refreshes keep showing old data.
+  bool get isFirstLoad {
+    final state = this;
+    return overview.isEmpty &&
+        loadError == null &&
+        !(state is DashboardSuccessState &&
+            state.type == DashboardType.getOverview);
+  }
+
+  /// The error to show when the overview failed and there is none to display.
+  String? get loadError {
+    final state = this;
+    return overview.isEmpty &&
+            state is DashboardFailureState &&
+            state.type == DashboardType.getOverview
+        ? state.message
+        : null;
+  }
+
   DashboardState copyWith({UserProfile? profile, OverviewModel? overview}) {
     return DashboardState(
       profile: profile ?? this.profile,

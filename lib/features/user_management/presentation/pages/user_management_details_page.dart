@@ -24,6 +24,7 @@ import '../../../referral_management/presentation/bloc/referral_bloc.dart';
 import '../../../settings/data/models/admin_enum.dart';
 import '../../data/models/response/users_response_model.dart';
 import '../bloc/users_bloc.dart';
+import '../../../../app/view/widgets/motion/motion.dart';
 
 class UserManagementDetailsPage extends StatefulWidget {
   const UserManagementDetailsPage({super.key, required this.param});
@@ -112,400 +113,415 @@ class _UserManagementDetailsPageState extends State<UserManagementDetailsPage>
                     SliverPadding(
                       padding: EdgeInsets.symmetric(horizontal: 20.w),
                       sliver: SliverList(
-                        delegate: SliverChildListDelegate([
-                          SizedBox(height: 10.h),
-                          Row(
-                            spacing: 15.w,
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Container(
-                                width: 40.r,
-                                height: 40.r,
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  color: AppColors.dynamic10,
+                        delegate: SliverChildListDelegate(
+                          staggered([
+                            SizedBox(height: 10.h),
+                            Row(
+                              spacing: 15.w,
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Container(
+                                  width: 40.r,
+                                  height: 40.r,
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    color: AppColors.dynamic10,
+                                  ),
+                                  child: Center(
+                                    child: RichText(
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      text: TextSpan(
+                                        text: user.fullName.isEmpty
+                                            ? "?"
+                                            : user.fullName.substring(0, 1),
+                                        style: TextStyles.normalRegular14(
+                                          context,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
                                 ),
-                                child: Center(
+                                Expanded(
+                                  child: Column(
+                                    spacing: 8.h,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: [
+                                      RichText(
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        text: TextSpan(
+                                          text: user.fullName,
+                                          style: TextStyles.bodySemiBold16(
+                                            context,
+                                          ),
+                                        ),
+                                      ),
+                                      RichText(
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        text: TextSpan(
+                                          text: user.email,
+                                          style: TextStyles.bodyRegular16(
+                                            context,
+                                            opacity: .65,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                Container(
+                                  padding: EdgeInsets.symmetric(
+                                    vertical: 4.h,
+                                    horizontal: 8.w,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: user
+                                        .getUsersStatusColor()
+                                        .withValues(alpha: .1),
+                                    borderRadius: BorderRadius.circular(1000.r),
+                                  ),
                                   child: RichText(
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
                                     text: TextSpan(
-                                      text: user.fullName.substring(0, 1),
-                                      style: TextStyles.normalRegular14(
-                                        context,
+                                      text: user.status.statusString.capitalize,
+                                      style: TextStyles.smallRegular12(context)
+                                          .copyWith(
+                                            color: user.getUsersStatusColor(),
+                                          ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            SizedBox(height: 24.h),
+                            Row(
+                              spacing: 12.w,
+                              crossAxisAlignment: CrossAxisAlignment.center,
+                              children: [
+                                Expanded(
+                                  child: GestureDetector(
+                                    onTap: () => Navigator.pushNamed(
+                                      context,
+                                      RouteName.userReferralsPage,
+                                      arguments: UserReferralsPageParam(
+                                        user: user,
                                       ),
                                     ),
-                                  ),
-                                ),
-                              ),
-                              Expanded(
-                                child: Column(
-                                  spacing: 8.h,
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.stretch,
-                                  children: [
-                                    RichText(
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      text: TextSpan(
-                                        text: user.fullName,
-                                        style: TextStyles.bodySemiBold16(
-                                          context,
-                                        ),
-                                      ),
-                                    ),
-                                    RichText(
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      text: TextSpan(
-                                        text: user.email,
-                                        style: TextStyles.bodyRegular16(
-                                          context,
-                                          opacity: .65,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              Container(
-                                padding: EdgeInsets.symmetric(
-                                  vertical: 4.h,
-                                  horizontal: 8.w,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: user.getUsersStatusColor().withValues(
-                                    alpha: .1,
-                                  ),
-                                  borderRadius: BorderRadius.circular(1000.r),
-                                ),
-                                child: RichText(
-                                  text: TextSpan(
-                                    text: user.status.statusString.capitalize,
-                                    style: TextStyles.smallRegular12(context)
-                                        .copyWith(
-                                          color: user.getUsersStatusColor(),
-                                        ),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                          SizedBox(height: 24.h),
-                          Row(
-                            spacing: 12.w,
-                            crossAxisAlignment: CrossAxisAlignment.center,
-                            children: [
-                              Expanded(
-                                child: GestureDetector(
-                                  onTap: () => Navigator.pushNamed(
-                                    context,
-                                    RouteName.userReferralsPage,
-                                    arguments: UserReferralsPageParam(
-                                      user: user,
+                                    behavior: HitTestBehavior.opaque,
+                                    child: OverviewSubWidget(
+                                      title: "Total Referrals",
+                                      loading: state.isFirstLoad,
+                                      value: _totalReferralsForUser(user.id),
+                                      color: AppColors.orange,
+                                      icon: AssetsSvgIcons.stickyNote,
                                     ),
                                   ),
-                                  behavior: HitTestBehavior.opaque,
+                                ),
+                                Expanded(
                                   child: OverviewSubWidget(
-                                    title: "Total Referrals",
-                                    value: formatAmount(
-                                      _totalReferralsForUser(user.id),
-                                    ),
-                                    color: AppColors.orange,
-                                    icon: AssetsSvgIcons.stickyNote,
+                                    title: "Earnings",
+                                    loading: state.isFirstLoad,
+                                    value: _totalPaidForUser(user.id),
+                                    prefix: "£",
+                                    color: AppColors.green,
+                                    icon: AssetsSvgIcons.checkCircle,
                                   ),
                                 ),
-                              ),
-                              Expanded(
-                                child: OverviewSubWidget(
-                                  title: "Earnings",
-                                  value:
-                                      "£${formatAmount(_totalPaidForUser(user.id).toPrecision(2))}",
-                                  color: AppColors.green,
-                                  icon: AssetsSvgIcons.checkCircle,
-                                ),
-                              ),
-                            ],
-                          ),
-                          SizedBox(height: 24.h),
-                          Container(
-                            padding: EdgeInsets.symmetric(
-                              vertical: 16.h,
-                              horizontal: 16.w,
-                            ),
-                            decoration: BoxDecoration(
-                              color: AppColors.dynamic025,
-                              borderRadius: BorderRadius.circular(14.r),
-                            ),
-                            child: Column(
-                              spacing: 12.h,
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                Row(
-                                  spacing: 8.w,
-                                  crossAxisAlignment: CrossAxisAlignment.center,
-                                  children: [
-                                    SvgPicture.asset(
-                                      AssetsSvgIcons.user,
-                                      width: 20.w,
-                                      height: 20.h,
-                                      fit: BoxFit.contain,
-                                      colorFilter: ColorFilter.mode(
-                                        AppColors.dynamic50,
-                                        BlendMode.srcIn,
-                                      ),
-                                    ),
-                                    RichText(
-                                      text: TextSpan(
-                                        text: "Personal Information",
-                                        style: TextStyles.normalRegular14(
-                                          context,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                _buildLabel(
-                                  context,
-                                  label: "Full Name",
-                                  value: user.fullName,
-                                ),
-                                _buildLabel(
-                                  context,
-                                  label: "Email",
-                                  value: user.email,
-                                ),
-                                _buildLabel(
-                                  context,
-                                  label: "Phone",
-                                  value: user.phone,
-                                ),
                               ],
                             ),
-                          ),
-                          SizedBox(height: 24.h),
-                          Container(
-                            padding: EdgeInsets.symmetric(
-                              vertical: 16.h,
-                              horizontal: 16.w,
-                            ),
-                            decoration: BoxDecoration(
-                              color: AppColors.dynamic025,
-                              borderRadius: BorderRadius.circular(14.r),
-                            ),
-                            child: Column(
-                              spacing: 12.h,
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                Row(
-                                  spacing: 8.w,
-                                  crossAxisAlignment: CrossAxisAlignment.center,
-                                  children: [
-                                    SvgPicture.asset(
-                                      AssetsSvgIcons.card,
-                                      width: 20.w,
-                                      height: 20.h,
-                                      fit: BoxFit.contain,
-                                      colorFilter: ColorFilter.mode(
-                                        AppColors.dynamic50,
-                                        BlendMode.srcIn,
-                                      ),
-                                    ),
-                                    RichText(
-                                      text: TextSpan(
-                                        text: "Bank Information",
-                                        style: TextStyles.normalRegular14(
-                                          context,
+                            SizedBox(height: 24.h),
+                            Container(
+                              padding: EdgeInsets.symmetric(
+                                vertical: 16.h,
+                                horizontal: 16.w,
+                              ),
+                              decoration: BoxDecoration(
+                                color: AppColors.dynamic025,
+                                borderRadius: BorderRadius.circular(14.r),
+                              ),
+                              child: Column(
+                                spacing: 12.h,
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  Row(
+                                    spacing: 8.w,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.center,
+                                    children: [
+                                      SvgPicture.asset(
+                                        AssetsSvgIcons.user,
+                                        width: 20.w,
+                                        height: 20.h,
+                                        fit: BoxFit.contain,
+                                        colorFilter: ColorFilter.mode(
+                                          AppColors.dynamic50,
+                                          BlendMode.srcIn,
                                         ),
                                       ),
-                                    ),
-                                  ],
-                                ),
-                                _buildLabel(
-                                  context,
-                                  label: "Bank Name",
-                                  value: user.bankName.isEmpty
-                                      ? "--"
-                                      : user.bankName,
-                                ),
-                                Row(
-                                  spacing: 12.w,
-                                  crossAxisAlignment: CrossAxisAlignment.center,
-                                  children: [
-                                    Expanded(
-                                      child: _buildLabel(
-                                        context,
-                                        label: "Account Number",
-                                        value: user.acctNo.isEmpty
-                                            ? "--"
-                                            : user.acctNo,
-                                      ),
-                                    ),
-                                    Expanded(
-                                      child: _buildLabel(
-                                        context,
-                                        label: "Currency",
-                                        value: "GPB (Pounds)",
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                _buildLabel(
-                                  context,
-                                  label: "Account Name",
-                                  value: user.acctName.isEmpty
-                                      ? "--"
-                                      : user.acctName,
-                                ),
-                              ],
-                            ),
-                          ),
-                          SizedBox(height: 24.h),
-                          Container(
-                            padding: EdgeInsets.symmetric(
-                              vertical: 16.h,
-                              horizontal: 16.w,
-                            ),
-                            decoration: BoxDecoration(
-                              color: AppColors.dynamic025,
-                              borderRadius: BorderRadius.circular(14.r),
-                            ),
-                            child: Column(
-                              spacing: 12.h,
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                Row(
-                                  spacing: 8.w,
-                                  crossAxisAlignment: CrossAxisAlignment.center,
-                                  children: [
-                                    SvgPicture.asset(
-                                      AssetsSvgIcons.calender,
-                                      width: 20.w,
-                                      height: 20.h,
-                                      fit: BoxFit.contain,
-                                      colorFilter: ColorFilter.mode(
-                                        AppColors.dynamic50,
-                                        BlendMode.srcIn,
-                                      ),
-                                    ),
-                                    RichText(
-                                      text: TextSpan(
-                                        text: "Account Activity",
-                                        style: TextStyles.normalRegular14(
-                                          context,
+                                      RichText(
+                                        text: TextSpan(
+                                          text: "Personal Information",
+                                          style: TextStyles.normalRegular14(
+                                            context,
+                                          ),
                                         ),
                                       ),
-                                    ),
-                                  ],
-                                ),
-                                Row(
-                                  spacing: 12.w,
-                                  crossAxisAlignment: CrossAxisAlignment.center,
-                                  children: [
-                                    Expanded(
-                                      child: _buildLabel(
-                                        context,
-                                        label: "Joined",
-                                        value: formatDate(user.createdAt),
+                                    ],
+                                  ),
+                                  _buildLabel(
+                                    context,
+                                    label: "Full Name",
+                                    value: user.fullName,
+                                  ),
+                                  _buildLabel(
+                                    context,
+                                    label: "Email",
+                                    value: user.email,
+                                  ),
+                                  _buildLabel(
+                                    context,
+                                    label: "Phone",
+                                    value: user.phone,
+                                  ),
+                                ],
+                              ),
+                            ),
+                            SizedBox(height: 24.h),
+                            Container(
+                              padding: EdgeInsets.symmetric(
+                                vertical: 16.h,
+                                horizontal: 16.w,
+                              ),
+                              decoration: BoxDecoration(
+                                color: AppColors.dynamic025,
+                                borderRadius: BorderRadius.circular(14.r),
+                              ),
+                              child: Column(
+                                spacing: 12.h,
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  Row(
+                                    spacing: 8.w,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.center,
+                                    children: [
+                                      SvgPicture.asset(
+                                        AssetsSvgIcons.card,
+                                        width: 20.w,
+                                        height: 20.h,
+                                        fit: BoxFit.contain,
+                                        colorFilter: ColorFilter.mode(
+                                          AppColors.dynamic50,
+                                          BlendMode.srcIn,
+                                        ),
                                       ),
-                                    ),
+                                      RichText(
+                                        text: TextSpan(
+                                          text: "Bank Information",
+                                          style: TextStyles.normalRegular14(
+                                            context,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  _buildLabel(
+                                    context,
+                                    label: "Bank Name",
+                                    value: user.bankName.isEmpty
+                                        ? "--"
+                                        : user.bankName,
+                                  ),
+                                  Row(
+                                    spacing: 12.w,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.center,
+                                    children: [
+                                      Expanded(
+                                        child: _buildLabel(
+                                          context,
+                                          label: "Account Number",
+                                          value: user.acctNo.isEmpty
+                                              ? "--"
+                                              : user.acctNo,
+                                        ),
+                                      ),
+                                      Expanded(
+                                        child: _buildLabel(
+                                          context,
+                                          label: "Currency",
+                                          value: "GPB (Pounds)",
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  _buildLabel(
+                                    context,
+                                    label: "Account Name",
+                                    value: user.acctName.isEmpty
+                                        ? "--"
+                                        : user.acctName,
+                                  ),
+                                ],
+                              ),
+                            ),
+                            SizedBox(height: 24.h),
+                            Container(
+                              padding: EdgeInsets.symmetric(
+                                vertical: 16.h,
+                                horizontal: 16.w,
+                              ),
+                              decoration: BoxDecoration(
+                                color: AppColors.dynamic025,
+                                borderRadius: BorderRadius.circular(14.r),
+                              ),
+                              child: Column(
+                                spacing: 12.h,
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  Row(
+                                    spacing: 8.w,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.center,
+                                    children: [
+                                      SvgPicture.asset(
+                                        AssetsSvgIcons.calender,
+                                        width: 20.w,
+                                        height: 20.h,
+                                        fit: BoxFit.contain,
+                                        colorFilter: ColorFilter.mode(
+                                          AppColors.dynamic50,
+                                          BlendMode.srcIn,
+                                        ),
+                                      ),
+                                      RichText(
+                                        text: TextSpan(
+                                          text: "Account Activity",
+                                          style: TextStyles.normalRegular14(
+                                            context,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  Row(
+                                    spacing: 12.w,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.center,
+                                    children: [
+                                      Expanded(
+                                        child: _buildLabel(
+                                          context,
+                                          label: "Joined",
+                                          value: formatDate(user.createdAt),
+                                        ),
+                                      ),
 
-                                    Expanded(
-                                      child: _buildLabel(
-                                        context,
-                                        label: "Last Active",
-                                        value: user.updatedAt == null
-                                            ? "--"
-                                            : formatDate(user.updatedAt!),
+                                      Expanded(
+                                        child: _buildLabel(
+                                          context,
+                                          label: "Last Active",
+                                          value: user.updatedAt == null
+                                              ? "--"
+                                              : formatDate(user.updatedAt!),
+                                        ),
                                       ),
-                                    ),
-                                  ],
-                                ),
-                              ],
-                            ),
-                          ),
-                          if (user.status != UsersStatus.inactive) ...[
-                            SizedBox(height: 40.h),
-                            IconTextButton(
-                              height: 44,
-                              radius: 14,
-                              onPressed: () {
-                                deactivateUserDialog(user: user);
-                              },
-                              text: "Deactivate",
-                              color: AppColors.orange5,
-                              textColor: AppColors.orange,
-                              borderColor: AppColors.orange,
-                              iconWidget: HugeIcon(
-                                icon: HugeIcons.strokeRoundedPause,
-                                color: AppColors.orange,
-                                size: 20.sp,
+                                    ],
+                                  ),
+                                ],
                               ),
                             ),
-                            SizedBox(height: 16.h),
-                            if (user.status == UsersStatus.suspended) ...[
+                            if (user.status != UsersStatus.inactive) ...[
+                              SizedBox(height: 40.h),
                               IconTextButton(
                                 height: 44,
                                 radius: 14,
                                 onPressed: () {
-                                  suspendUserDialog(user: user, suspend: false);
+                                  deactivateUserDialog(user: user);
                                 },
-                                text: "Unsuspend",
-                                color: AppColors.green5,
-                                textColor: AppColors.green,
-                                borderColor: AppColors.green,
-                                iconWidget: Icon(
-                                  Icons.check_rounded,
+                                text: "Deactivate",
+                                color: AppColors.orange5,
+                                textColor: AppColors.orange,
+                                borderColor: AppColors.orange,
+                                iconWidget: HugeIcon(
+                                  icon: HugeIcons.strokeRoundedPause,
+                                  color: AppColors.orange,
                                   size: 20.sp,
-                                  color: AppColors.green,
                                 ),
                               ),
                               SizedBox(height: 16.h),
-                            ] else
+                              if (user.status == UsersStatus.suspended) ...[
+                                IconTextButton(
+                                  height: 44,
+                                  radius: 14,
+                                  onPressed: () {
+                                    suspendUserDialog(
+                                      user: user,
+                                      suspend: false,
+                                    );
+                                  },
+                                  text: "Unsuspend",
+                                  color: AppColors.green5,
+                                  textColor: AppColors.green,
+                                  borderColor: AppColors.green,
+                                  iconWidget: Icon(
+                                    Icons.check_rounded,
+                                    size: 20.sp,
+                                    color: AppColors.green,
+                                  ),
+                                ),
+                                SizedBox(height: 16.h),
+                              ] else
+                                IconTextButton(
+                                  height: 44,
+                                  radius: 14,
+                                  onPressed: () {
+                                    suspendUserDialog(
+                                      user: user,
+                                      suspend: true,
+                                    );
+                                  },
+                                  text: "Suspend",
+                                  color: AppColors.error5,
+                                  textColor: AppColors.error,
+                                  borderColor: AppColors.error,
+                                  iconWidget: Icon(
+                                    Icons.close_outlined,
+                                    size: 20.sp,
+                                    color: AppColors.error,
+                                  ),
+                                ),
+                            ] else if (currentRole.level >= 3) ...[
+                              SizedBox(height: 40.h),
                               IconTextButton(
                                 height: 44,
                                 radius: 14,
                                 onPressed: () {
-                                  suspendUserDialog(user: user, suspend: true);
+                                  deactivateUserDialog(
+                                    user: user,
+                                    deactivate: false,
+                                  );
                                 },
-                                text: "Suspend",
-                                color: AppColors.error5,
-                                textColor: AppColors.error,
-                                borderColor: AppColors.error,
-                                iconWidget: Icon(
-                                  Icons.close_outlined,
+                                text: "Reactivate",
+                                color: AppColors.green5,
+                                textColor: AppColors.green,
+                                borderColor: AppColors.green,
+                                iconWidget: HugeIcon(
+                                  icon: HugeIcons.strokeRoundedPlay,
+                                  color: AppColors.green,
                                   size: 20.sp,
-                                  color: AppColors.error,
                                 ),
                               ),
-                          ] else if (currentRole.level >= 3) ...[
-                            SizedBox(height: 40.h),
-                            IconTextButton(
-                              height: 44,
-                              radius: 14,
-                              onPressed: () {
-                                deactivateUserDialog(
-                                  user: user,
-                                  deactivate: false,
-                                );
-                              },
-                              text: "Reactivate",
-                              color: AppColors.green5,
-                              textColor: AppColors.green,
-                              borderColor: AppColors.green,
-                              iconWidget: HugeIcon(
-                                icon: HugeIcons.strokeRoundedPlay,
-                                color: AppColors.green,
-                                size: 20.sp,
-                              ),
+                            ],
+                            SizedBox(
+                              height:
+                                  32.h +
+                                  MediaQuery.of(context).viewPadding.bottom,
                             ),
-                          ],
-                          SizedBox(
-                            height:
-                                32.h +
-                                MediaQuery.of(context).viewPadding.bottom,
-                          ),
-                        ]),
+                          ]),
+                        ),
                       ),
                     ),
                   ],
@@ -535,7 +551,7 @@ class _UserManagementDetailsPageState extends State<UserManagementDetailsPage>
         ),
         RichText(
           text: TextSpan(
-            text: value,
+            text: value.trim().isEmpty ? "Not provided" : value,
             style: TextStyles.normalRegular14(context),
           ),
         ),

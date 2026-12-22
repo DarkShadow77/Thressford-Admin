@@ -16,6 +16,9 @@ import '../../../referral_management/data/models/referral_status_enum.dart';
 import '../../../referral_management/presentation/bloc/referral_bloc.dart';
 import '../../../user_management/data/models/response/users_response_model.dart';
 import '../../../user_management/presentation/bloc/users_bloc.dart';
+import '../../../../app/view/widgets/state/empty_state.dart';
+import '../../../../app/view/widgets/loading/skeleton.dart';
+import '../../../../app/view/widgets/motion/motion.dart';
 
 class ReportPage extends StatefulWidget {
   const ReportPage({super.key});
@@ -47,9 +50,12 @@ class ReportPageState extends State<ReportPage> {
     return BlocBuilder<ReferralBloc, ReferralState>(
       builder: (context, state) {
         referrals = state.referral;
+        final referralState = state;
         return BlocBuilder<UsersBloc, UsersState>(
           builder: (context, state) {
-            users = state.users;
+            users = state.users.where((u) => !u.isDeleted).toList();
+            final loading = referralState.isFirstLoad || state.isFirstLoad;
+            final error = referralState.loadError ?? state.loadError;
 
             return Scaffold(
               appBar: AppBar(
@@ -274,28 +280,51 @@ class ReportPageState extends State<ReportPage> {
                       ),
                     ),
                     Expanded(
-                      child: SingleChildScrollView(
-                        physics: BouncingScrollPhysics(),
-                        padding: EdgeInsets.symmetric(
-                          vertical: 24.h,
-                          horizontal: 20.w,
-                        ),
-                        child: Column(
-                          spacing: 24.h,
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            OverviewWidget(
-                              filterType: filterType,
-                              referrals: referrals,
-                              users: users,
+                      child: error != null
+                          ? EmptyState.error(
+                              message: error,
+                              onAction: () {
+                                context.read<ReferralBloc>().add(
+                                  GetAllReferralEvent(),
+                                );
+                                context.read<UsersBloc>().add(
+                                  GetAllUsersEvent(),
+                                );
+                              },
+                            )
+                          : SingleChildScrollView(
+                              physics: BouncingScrollPhysics(),
+                              padding: EdgeInsets.symmetric(
+                                vertical: 24.h,
+                                horizontal: 20.w,
+                              ),
+                              child: Column(
+                                spacing: 24.h,
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: staggered([
+                                  OverviewWidget(
+                                    loading: loading,
+                                    filterType: filterType,
+                                    referrals: referrals,
+                                    users: users,
+                                  ),
+                                  ReferralPerformance(
+                                    loading: loading,
+                                    referrals: referrals,
+                                  ),
+                                  RevenueTrend(
+                                    loading: loading,
+                                    referrals: referrals,
+                                  ),
+                                  TopPerformers(
+                                    loading: loading,
+                                    referrals: referrals,
+                                    users: users,
+                                  ),
+                                  SizedBox(height: 20.h),
+                                ]),
+                              ),
                             ),
-                            ReferralPerformance(referrals: referrals),
-                            RevenueTrend(referrals: referrals),
-                            TopPerformers(referrals: referrals, users: users),
-                            SizedBox(height: 20.h),
-                          ],
-                        ),
-                      ),
                     ),
                   ],
                 ),
@@ -309,7 +338,13 @@ class ReportPageState extends State<ReportPage> {
 }
 
 class ReferralPerformance extends StatelessWidget {
-  const ReferralPerformance({super.key, required this.referrals});
+  const ReferralPerformance({
+    super.key,
+    required this.loading,
+    required this.referrals,
+  });
+
+  final bool loading;
 
   final List<ReferralModel> referrals;
 
@@ -411,142 +446,160 @@ class ReferralPerformance extends StatelessWidget {
               ),
             ],
           ),
-          SizedBox(
-            height: 200.h,
-            child: Row(
-              spacing: 8.w,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // Y-axis labels
-                Padding(
-                  padding: EdgeInsets.only(bottom: 35.w),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: List.generate(5, (i) {
-                      final val = step * (4 - i); // 4→3→2→1→0
-                      return RichText(
-                        textAlign: TextAlign.center,
-                        text: TextSpan(
-                          text: i == 4 ? '0' : '$val',
-                          style: TextStyles.smallRegular12(
-                            context,
-                            opacity: .5,
-                          ),
-                        ),
-                      );
-                    }),
-                  ),
-                ),
-                // Grid + bars
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      SizedBox(height: 6.h),
-                      Expanded(
-                        child: CustomPaint(
-                          painter: _GridPainter(
-                            gridColor: AppColors.dynamic10,
-                            lineCount: 4,
-                          ),
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.end,
-                            mainAxisAlignment: MainAxisAlignment.spaceAround,
-                            children: List.generate(6, (i) {
-                              final refCount = referralCounts[i];
-                              final convCount = conversionCounts[i];
-                              final label = monthLabels[i];
+          if (loading)
+            const ChartSkeleton()
+          else if (maxVal == 0)
+            SizedBox(
+              height: 200.h,
+              child: EmptyState(
+                compact: true,
+                asset: AssetsSvgIcons.stickyNote,
+                color: AppColors.primary,
+                title: "No referrals yet",
+                message: "Activity from the last 6 months will show here.",
+              ),
+            )
+          else
+            AnimatedProgress(
+              builder: (context, progress) => SizedBox(
+                height: 200.h,
+                child: Row(
+                  spacing: 8.w,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // Y-axis labels
+                    Padding(
+                      padding: EdgeInsets.only(bottom: 35.w),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: List.generate(5, (i) {
+                          final val = step * (4 - i); // 4→3→2→1→0
+                          return RichText(
+                            textAlign: TextAlign.center,
+                            text: TextSpan(
+                              text: i == 4 ? '0' : '$val',
+                              style: TextStyles.smallRegular12(
+                                context,
+                                opacity: .5,
+                              ),
+                            ),
+                          );
+                        }),
+                      ),
+                    ),
+                    // Grid + bars
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          SizedBox(height: 6.h),
+                          Expanded(
+                            child: CustomPaint(
+                              painter: _GridPainter(
+                                gridColor: AppColors.dynamic10,
+                                lineCount: 4,
+                              ),
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.end,
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceAround,
+                                children: List.generate(6, (i) {
+                                  final refCount = referralCounts[i];
+                                  final convCount = conversionCounts[i];
+                                  final label = monthLabels[i];
 
-                              final chartHeight =
-                                  160.h * (4 / 5); // top 4/5 is chart area
-                              final refHeight = yMax == 0
-                                  ? 0.0
-                                  : (refCount / yMax) * chartHeight;
-                              final convHeight = yMax == 0
-                                  ? 0.0
-                                  : (convCount / yMax) * chartHeight;
-                              final barWidth = 10.w;
+                                  final chartHeight =
+                                      160.h * (4 / 5); // top 4/5 is chart area
+                                  final refHeight = yMax == 0
+                                      ? 0.0
+                                      : (refCount / yMax) * chartHeight;
+                                  final convHeight = yMax == 0
+                                      ? 0.0
+                                      : (convCount / yMax) * chartHeight;
+                                  final barWidth = 10.w;
 
-                              return Column(
-                                mainAxisAlignment: MainAxisAlignment.end,
-                                children: [
-                                  // Bars
-                                  Row(
-                                    spacing: 3.w,
-                                    crossAxisAlignment: CrossAxisAlignment.end,
-                                    mainAxisSize: MainAxisSize.min,
+                                  return Column(
+                                    mainAxisAlignment: MainAxisAlignment.end,
                                     children: [
-                                      // Referral bar
-                                      Container(
-                                        width: barWidth,
-                                        height: refHeight.clamp(
-                                          2.0,
-                                          double.infinity,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          color: AppColors.primary,
-                                          borderRadius: BorderRadius.vertical(
-                                            top: Radius.circular(4.r),
+                                      // Bars
+                                      Row(
+                                        spacing: 3.w,
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.end,
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          // Referral bar
+                                          Container(
+                                            width: barWidth,
+                                            height: (refHeight * progress)
+                                                .clamp(2.0, double.infinity),
+                                            decoration: BoxDecoration(
+                                              color: AppColors.primary,
+                                              borderRadius:
+                                                  BorderRadius.vertical(
+                                                    top: Radius.circular(4.r),
+                                                  ),
+                                            ),
                                           ),
-                                        ),
+                                          // Conversion bar
+                                          Container(
+                                            width: barWidth,
+                                            height: (convHeight * progress)
+                                                .clamp(2.0, double.infinity),
+                                            decoration: BoxDecoration(
+                                              color: AppColors.dynamic,
+                                              borderRadius:
+                                                  BorderRadius.vertical(
+                                                    top: Radius.circular(4.r),
+                                                  ),
+                                            ),
+                                          ),
+                                        ],
                                       ),
-                                      // Conversion bar
-                                      Container(
-                                        width: barWidth,
-                                        height: convHeight.clamp(
-                                          2.0,
-                                          double.infinity,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          color: AppColors.dynamic,
-                                          borderRadius: BorderRadius.vertical(
-                                            top: Radius.circular(4.r),
-                                          ),
+                                      // Month label
+                                      SizedBox(
+                                        height: 40.h,
+                                        child: Column(
+                                          children: [
+                                            SizedBox(height: 6.h),
+                                            RichText(
+                                              text: TextSpan(
+                                                text: label.label,
+                                                style:
+                                                    TextStyles.smallRegular12(
+                                                      context,
+                                                      opacity: .6,
+                                                    ),
+                                              ),
+                                            ),
+                                            if (label.year != null)
+                                              RichText(
+                                                text: TextSpan(
+                                                  text: label.year,
+                                                  style:
+                                                      TextStyles.cardRegular10(
+                                                        context,
+                                                        opacity: .4,
+                                                      ),
+                                                ),
+                                              ),
+                                          ],
                                         ),
                                       ),
                                     ],
-                                  ),
-                                  // Month label
-                                  SizedBox(
-                                    height: 40.h,
-                                    child: Column(
-                                      children: [
-                                        SizedBox(height: 6.h),
-                                        RichText(
-                                          text: TextSpan(
-                                            text: label.label,
-                                            style: TextStyles.smallRegular12(
-                                              context,
-                                              opacity: .6,
-                                            ),
-                                          ),
-                                        ),
-                                        if (label.year != null)
-                                          RichText(
-                                            text: TextSpan(
-                                              text: label.year,
-                                              style: TextStyles.cardRegular10(
-                                                context,
-                                                opacity: .4,
-                                              ),
-                                            ),
-                                          ),
-                                      ],
-                                    ),
-                                  ),
-                                ],
-                              );
-                            }),
+                                  );
+                                }),
+                              ),
+                            ),
                           ),
-                        ),
+                        ],
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
-          ),
           Row(
             spacing: 20.w,
             crossAxisAlignment: CrossAxisAlignment.center,
@@ -642,7 +695,13 @@ class _LegendDot extends StatelessWidget {
 }
 
 class RevenueTrend extends StatelessWidget {
-  const RevenueTrend({super.key, required this.referrals});
+  const RevenueTrend({
+    super.key,
+    required this.loading,
+    required this.referrals,
+  });
+
+  final bool loading;
 
   final List<ReferralModel> referrals;
 
@@ -661,8 +720,7 @@ class RevenueTrend extends StatelessWidget {
         .where((r) {
           final isPaid = r.commissionStatus == CommissionStatus.paid;
           if (!isPaid) return false;
-          final raw = r.enrollModDate ?? r.updatedAt ?? r.createdAt;
-          final d = DateTime.tryParse(raw);
+          final d = DateTime.tryParse(r.paidDate);
           return d != null && d.year == month.year && d.month == month.month;
         })
         .fold(
@@ -749,118 +807,141 @@ class RevenueTrend extends StatelessWidget {
               ),
             ],
           ),
-          SizedBox(
-            height: 200.h,
-            child: Row(
-              spacing: 8.w,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // Y-axis labels
-                Padding(
-                  padding: EdgeInsets.only(bottom: 35.h),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: List.generate(5, (i) {
-                      final val = step * (4 - i);
-                      return RichText(
-                        text: TextSpan(
-                          text: i == 4 ? '0' : '$val',
-                          style: TextStyles.smallRegular12(
-                            context,
-                            opacity: .5,
-                          ),
-                        ),
-                      );
-                    }),
-                  ),
-                ),
-
-                // Chart area
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      SizedBox(height: 6.h),
-                      Expanded(
-                        child: LayoutBuilder(
-                          builder: (context, constraints) {
-                            final chartW = constraints.maxWidth;
-                            final chartH = constraints.maxHeight;
-                            final plotH =
-                                chartH - 40.h; // reserve bottom for labels
-
-                            // Compute point positions
-                            final points = List.generate(6, (i) {
-                              const hPad = 16.0;
-                              final x = hPad + (chartW - hPad * 2) * i / 5;
-                              final y = yMax == 0
-                                  ? plotH
-                                  : plotH - (values[i] / yMax) * plotH;
-                              return Offset(x, y);
-                            });
-
-                            return CustomPaint(
-                              painter: _LineChartPainter(
-                                points: points,
-                                gridColor: AppColors.dynamic10,
-                                lineColor: AppColors.primary,
-                                dotColor: AppColors.primary,
-                                lineCount: 4,
-                                plotHeight: plotH,
+          if (loading)
+            const ChartSkeleton()
+          else if (maxVal == 0)
+            SizedBox(
+              height: 200.h,
+              child: EmptyState(
+                compact: true,
+                asset: AssetsSvgIcons.rise,
+                color: AppColors.green,
+                title: "No revenue yet",
+                message:
+                    "Commissions paid in the last 6 months will show here.",
+              ),
+            )
+          else
+            AnimatedProgress(
+              builder: (context, progress) => SizedBox(
+                height: 200.h,
+                child: Row(
+                  spacing: 8.w,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // Y-axis labels
+                    Padding(
+                      padding: EdgeInsets.only(bottom: 35.h),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: List.generate(5, (i) {
+                          final val = step * (4 - i);
+                          return RichText(
+                            text: TextSpan(
+                              text: i == 4 ? '0' : '$val',
+                              style: TextStyles.smallRegular12(
+                                context,
+                                opacity: .5,
                               ),
-                              child: Padding(
-                                padding: EdgeInsets.symmetric(horizontal: 8.w),
-                                child: Row(
-                                  crossAxisAlignment: CrossAxisAlignment.end,
-                                  mainAxisAlignment:
-                                      MainAxisAlignment.spaceBetween,
-                                  children: List.generate(6, (i) {
-                                    final label = monthLabels[i];
-                                    return SizedBox(
-                                      height: 40.h,
-                                      child: Column(
-                                        mainAxisAlignment:
-                                            MainAxisAlignment.start,
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.center,
-                                        children: [
-                                          SizedBox(height: 10.h),
-                                          RichText(
-                                            text: TextSpan(
-                                              text: label.label,
-                                              style: TextStyles.smallRegular12(
-                                                context,
-                                                opacity: .6,
-                                              ),
-                                            ),
-                                          ),
-                                          if (label.year != null)
-                                            RichText(
-                                              text: TextSpan(
-                                                text: label.year,
-                                                style: TextStyles.cardRegular10(
-                                                  context,
-                                                  opacity: .4,
+                            ),
+                          );
+                        }),
+                      ),
+                    ),
+
+                    // Chart area
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          SizedBox(height: 6.h),
+                          Expanded(
+                            child: LayoutBuilder(
+                              builder: (context, constraints) {
+                                final chartW = constraints.maxWidth;
+                                final chartH = constraints.maxHeight;
+                                final plotH =
+                                    chartH - 40.h; // reserve bottom for labels
+
+                                // Compute point positions
+                                final points = List.generate(6, (i) {
+                                  const hPad = 16.0;
+                                  final x = hPad + (chartW - hPad * 2) * i / 5;
+                                  final y = yMax == 0
+                                      ? plotH
+                                      : plotH - (values[i] / yMax) * plotH;
+                                  return Offset(x, y);
+                                });
+
+                                return CustomPaint(
+                                  painter: _LineChartPainter(
+                                    progress: progress,
+                                    points: points,
+                                    gridColor: AppColors.dynamic10,
+                                    lineColor: AppColors.primary,
+                                    dotColor: AppColors.primary,
+                                    lineCount: 4,
+                                    plotHeight: plotH,
+                                  ),
+                                  child: Padding(
+                                    padding: EdgeInsets.symmetric(
+                                      horizontal: 8.w,
+                                    ),
+                                    child: Row(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.end,
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.spaceBetween,
+                                      children: List.generate(6, (i) {
+                                        final label = monthLabels[i];
+                                        return SizedBox(
+                                          height: 40.h,
+                                          child: Column(
+                                            mainAxisAlignment:
+                                                MainAxisAlignment.start,
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.center,
+                                            children: [
+                                              SizedBox(height: 10.h),
+                                              RichText(
+                                                text: TextSpan(
+                                                  text: label.label,
+                                                  style:
+                                                      TextStyles.smallRegular12(
+                                                        context,
+                                                        opacity: .6,
+                                                      ),
                                                 ),
                                               ),
-                                            ),
-                                        ],
-                                      ),
-                                    );
-                                  }),
-                                ),
-                              ),
-                            );
-                          },
-                        ),
+                                              if (label.year != null)
+                                                RichText(
+                                                  text: TextSpan(
+                                                    text: label.year,
+                                                    style:
+                                                        TextStyles.cardRegular10(
+                                                          context,
+                                                          opacity: .4,
+                                                        ),
+                                                  ),
+                                                ),
+                                            ],
+                                          ),
+                                        );
+                                      }),
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
+                          ),
+                        ],
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
-          ),
         ],
       ),
     );
@@ -868,6 +949,7 @@ class RevenueTrend extends StatelessWidget {
 }
 
 class _LineChartPainter extends CustomPainter {
+  final double progress;
   final List<Offset> points;
   final Color gridColor;
   final Color lineColor;
@@ -876,6 +958,7 @@ class _LineChartPainter extends CustomPainter {
   final double plotHeight;
 
   _LineChartPainter({
+    required this.progress,
     required this.points,
     required this.gridColor,
     required this.lineColor,
@@ -918,7 +1001,15 @@ class _LineChartPainter extends CustomPainter {
       final cpX = (prev.dx + curr.dx) / 2;
       path.cubicTo(cpX, prev.dy, cpX, curr.dy, curr.dx, curr.dy);
     }
-    canvas.drawPath(path, linePaint);
+    // Draw the line from left to right as the chart animates in.
+    for (final metric in path.computeMetrics()) {
+      canvas.drawPath(
+        metric.extractPath(0, metric.length * progress),
+        linePaint,
+      );
+    }
+    final revealedX =
+        points.first.dx + (points.last.dx - points.first.dx) * progress;
 
     // --- Dots ---
     final dotFill = Paint()
@@ -930,6 +1021,7 @@ class _LineChartPainter extends CustomPainter {
       ..strokeWidth = 2;
 
     for (final p in points) {
+      if (p.dx > revealedX + .5) break;
       canvas.drawCircle(p, 5, dotFill);
       canvas.drawCircle(p, 5, dotStroke);
     }
@@ -937,16 +1029,20 @@ class _LineChartPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_LineChartPainter old) =>
-      old.points != points || old.plotHeight != plotHeight;
+      old.progress != progress ||
+      old.points != points ||
+      old.plotHeight != plotHeight;
 }
 
 class TopPerformers extends StatelessWidget {
   const TopPerformers({
     super.key,
+    required this.loading,
     required this.users,
     required this.referrals,
   });
 
+  final bool loading;
   final List<UsersModel> users;
   final List<ReferralModel> referrals;
 
@@ -1005,89 +1101,88 @@ class TopPerformers extends StatelessWidget {
               style: TextStyles.normalRegular14(context),
             ),
           ),
-          ...List.generate(top.length, (i) {
-            final entry = top[i];
-            final rank = i + 1;
-            final refs = _totalReferralsForUser(entry.user.id);
-            final convs = _totalConversionsForUser(entry.user.id);
+          if (loading)
+            const PerformersSkeleton()
+          else
+            ...List.generate(top.length, (i) {
+              final entry = top[i];
+              final rank = i + 1;
+              final refs = _totalReferralsForUser(entry.user.id);
+              final convs = _totalConversionsForUser(entry.user.id);
 
-            return Column(
-              children: [
-                if (i > 0) Divider(height: 1.h, color: AppColors.dynamic10),
-                Padding(
-                  padding: EdgeInsets.symmetric(vertical: 14.h),
-                  child: Row(
-                    spacing: 12.w,
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      Container(
-                        width: 36.r,
-                        height: 36.r,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: _badgeBg(rank),
-                        ),
-                        child: Center(
-                          child: RichText(
-                            text: TextSpan(
-                              text: '$rank',
-                              style: TextStyles.normalSemibold14(
-                                context,
-                              ).copyWith(color: _badgeColor(rank)),
+              return Column(
+                children: [
+                  if (i > 0) Divider(height: 1.h, color: AppColors.dynamic10),
+                  Padding(
+                    padding: EdgeInsets.symmetric(vertical: 14.h),
+                    child: Row(
+                      spacing: 12.w,
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        Container(
+                          width: 36.r,
+                          height: 36.r,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: _badgeBg(rank),
+                          ),
+                          child: Center(
+                            child: RichText(
+                              text: TextSpan(
+                                text: '$rank',
+                                style: TextStyles.normalSemibold14(
+                                  context,
+                                ).copyWith(color: _badgeColor(rank)),
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                      Expanded(
-                        child: Column(
-                          spacing: 4.h,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            RichText(
-                              text: TextSpan(
-                                text: entry.user.fullName,
-                                style: TextStyles.normalSemibold14(context),
-                              ),
-                            ),
-                            RichText(
-                              text: TextSpan(
-                                text:
-                                    '${formatAmount(refs)} referrals • ${formatAmount(convs)} conversions',
-                                style: TextStyles.smallRegular12(
-                                  context,
-                                  opacity: .55,
+                        Expanded(
+                          child: Column(
+                            spacing: 4.h,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              RichText(
+                                text: TextSpan(
+                                  text: entry.user.fullName,
+                                  style: TextStyles.normalSemibold14(context),
                                 ),
                               ),
-                            ),
-                          ],
+                              RichText(
+                                text: TextSpan(
+                                  text:
+                                      '${formatAmount(refs)} referrals • ${formatAmount(convs)} conversions',
+                                  style: TextStyles.smallRegular12(
+                                    context,
+                                    opacity: .55,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
-                      ),
-                      RichText(
-                        text: TextSpan(
-                          text: '£${formatAmount(entry.paid.toInt())}',
-                          style: TextStyles.normalRegular14(
-                            context,
-                          ).copyWith(fontWeight: FontWeight.w600),
+                        RichText(
+                          text: TextSpan(
+                            text: '£${formatAmount(entry.paid.toInt())}',
+                            style: TextStyles.normalRegular14(
+                              context,
+                            ).copyWith(fontWeight: FontWeight.w600),
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-              ],
-            );
-          }),
+                ],
+              );
+            }),
 
-          if (top.isEmpty)
-            Padding(
-              padding: EdgeInsets.symmetric(vertical: 24.h),
-              child: Center(
-                child: RichText(
-                  text: TextSpan(
-                    text: "No paid commissions yet",
-                    style: TextStyles.smallRegular12(context, opacity: .5),
-                  ),
-                ),
-              ),
+          if (!loading && top.isEmpty)
+            const EmptyState(
+              compact: true,
+              icon: Icons.emoji_events_outlined,
+              color: AppColors.orange,
+              title: "No top performers yet",
+              message: "Users with paid commissions will be ranked here.",
             ),
         ],
       ),
@@ -1116,10 +1211,12 @@ class TopPerformers extends StatelessWidget {
 class OverviewWidget extends StatelessWidget {
   const OverviewWidget({
     super.key,
+    required this.loading,
     required this.filterType,
     required this.referrals,
     required this.users,
   });
+  final bool loading;
   final String filterType;
   final List<ReferralModel> referrals;
   final List<UsersModel> users;
@@ -1209,8 +1306,7 @@ class OverviewWidget extends StatelessWidget {
               r.commissionStatus == CommissionStatus.paid ||
               r.enrollStatus == EnrollReferralStatus.paid;
           if (!isPaid) return false;
-          final date = r.enrollModDate ?? r.updatedAt ?? r.createdAt;
-          return _inDateRange(date, range);
+          return _inDateRange(r.paidDate, range);
         })
         .fold(
           0.0,
@@ -1235,7 +1331,9 @@ class OverviewWidget extends StatelessWidget {
             Expanded(
               child: OverviewSubWidget(
                 title: "Total users",
-                value: formatAmount(totalUsers),
+                loading: loading,
+                value: totalUsers,
+                format: formatAmount,
                 icon: AssetsSvgIcons.userGroup,
                 percentage: totalUsersDelta,
               ),
@@ -1243,7 +1341,9 @@ class OverviewWidget extends StatelessWidget {
             Expanded(
               child: OverviewSubWidget(
                 title: "Conversion Rate",
-                value: "${conversionRate.toStringAsFixed(1)}%",
+                loading: loading,
+                value: conversionRate,
+                format: (value) => "${value.toStringAsFixed(1)}%",
                 icon: AssetsSvgIcons.rise,
                 percentage: conversionRateDelta,
               ),
@@ -1257,7 +1357,9 @@ class OverviewWidget extends StatelessWidget {
             Expanded(
               child: OverviewSubWidget(
                 title: "Total Referrals",
-                value: formatAmount(totalReferrals),
+                loading: loading,
+                value: totalReferrals,
+                format: formatAmount,
                 icon: AssetsSvgIcons.stickyNote,
                 percentage: totalReferralsDelta,
               ),
@@ -1265,7 +1367,9 @@ class OverviewWidget extends StatelessWidget {
             Expanded(
               child: OverviewSubWidget(
                 title: "Total Paid",
-                value: "£${formatAmount(totalPaid.toInt())}",
+                loading: loading,
+                value: totalPaid,
+                format: (value) => "£${formatAmount(value.toInt())}",
                 icon: AssetsSvgIcons.pound,
                 percentage: totalPaidDelta,
               ),
@@ -1281,13 +1385,17 @@ class OverviewSubWidget extends StatelessWidget {
   const OverviewSubWidget({
     super.key,
     required this.title,
+    required this.loading,
     required this.value,
+    required this.format,
     required this.icon,
     required this.percentage,
   });
 
   final String title;
-  final String value;
+  final bool loading;
+  final num value;
+  final String Function(num value) format;
   final String icon;
   final double percentage;
 
@@ -1331,49 +1439,54 @@ class OverviewSubWidget extends StatelessWidget {
                     width: 20.w,
                     height: 20.h,
                     colorFilter: ColorFilter.mode(
-                      AppColors.white,
+                      AppColors.dynamic60,
                       BlendMode.srcIn,
                     ),
                   ),
                 ),
               ),
-              Container(
-                padding: EdgeInsets.symmetric(vertical: 4.h, horizontal: 10.w),
-                decoration: BoxDecoration(
-                  color: isPositive
-                      ? AppColors.green5
-                      : isNegative
-                      ? AppColors.error5
-                      : AppColors.dynamic05,
-                  borderRadius: BorderRadius.circular(16.r),
-                ),
-                child: RichText(
-                  text: TextSpan(
-                    text:
-                        "${isPositive
-                            ? "+"
+              if (!loading)
+                Container(
+                  padding: EdgeInsets.symmetric(
+                    vertical: 4.h,
+                    horizontal: 10.w,
+                  ),
+                  decoration: BoxDecoration(
+                    color: isPositive
+                        ? AppColors.green5
+                        : isNegative
+                        ? AppColors.error5
+                        : AppColors.dynamic05,
+                    borderRadius: BorderRadius.circular(16.r),
+                  ),
+                  child: RichText(
+                    text: TextSpan(
+                      text:
+                          "${isPositive
+                              ? "+"
+                              : isNegative
+                              ? "-"
+                              : ""}${percentageAbs.floor()}%",
+                      style: TextStyles.cardRegular10(context).copyWith(
+                        color: isPositive
+                            ? AppColors.green
                             : isNegative
-                            ? "-"
-                            : ""}${percentageAbs.floor()}%",
-                    style: TextStyles.cardRegular10(context).copyWith(
-                      color: isPositive
-                          ? AppColors.green
-                          : isNegative
-                          ? AppColors.error
-                          : AppColors.dynamic,
+                            ? AppColors.error
+                            : AppColors.dynamic,
+                      ),
                     ),
                   ),
                 ),
-              ),
             ],
           ),
           SizedBox(height: 12.h),
-          RichText(
-            text: TextSpan(
-              text: value,
-              style: TextStyles.titleSemiBold20(context),
-            ),
-          ),
+          loading
+              ? const Shimmer(child: Bone(width: 64, height: 23))
+              : AnimatedCount(
+                  value: value,
+                  format: format,
+                  style: TextStyles.titleSemiBold20(context),
+                ),
           SizedBox(height: 4.h),
           RichText(
             text: TextSpan(

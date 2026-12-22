@@ -10,6 +10,7 @@ import '../../../../app/view/widgets/buttons/icon_text_button.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../../core/constants/navigators/route_name.dart';
 import '../../../../core/utils/helpers.dart';
+import '../../../../app/view/widgets/motion/motion.dart';
 
 class SettingsPage extends StatefulWidget {
   const SettingsPage({super.key});
@@ -107,7 +108,7 @@ class _SettingsPageState extends State<SettingsPage> {
                       padding: EdgeInsets.symmetric(vertical: 32.h),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
+                        children: staggered([
                           RichText(
                             text: TextSpan(
                               text: "Admin",
@@ -176,7 +177,7 @@ class _SettingsPageState extends State<SettingsPage> {
                               ),
                             ],
                           ),
-                        ],
+                        ]),
                       ),
                     ),
                   ),

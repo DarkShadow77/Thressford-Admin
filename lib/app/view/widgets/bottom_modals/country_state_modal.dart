@@ -6,6 +6,7 @@ import '../../../../app/styles/text_styles.dart';
 import '../../../../app/view/widgets/bottom_modals/show_modal_sheet.dart';
 import '../../../../app/view/widgets/input/search_text_input.dart';
 import '../../../../core/constants/app_colors.dart';
+import '../state/empty_state.dart';
 
 Future countryStateModal({
   required String title,
@@ -135,6 +136,13 @@ class _CountryStateModalState extends State<CountryStateModal> {
                   SliverList(
                     delegate: SliverChildListDelegate([SizedBox(height: 24.h)]),
                   ),
+                  if (searchData.isEmpty)
+                    const SliverToBoxAdapter(
+                      child: EmptyState.noResults(
+                        compact: true,
+                        message: "Try a different search.",
+                      ),
+                    ),
                   SliverList(
                     delegate: SliverChildBuilderDelegate(
                       childCount: searchData.length * 2,

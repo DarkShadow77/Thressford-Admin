@@ -8,6 +8,25 @@ class TransactionState extends Equatable {
 
   const TransactionState({required this.transactions});
 
+  /// True until the first load finishes; refreshes keep showing old data.
+  bool get isFirstLoad {
+    final state = this;
+    return transactions.isEmpty &&
+        (state is TransactionInitialState ||
+            state is TransactionLoadingState &&
+                state.type == TransactionType.getAllTransactions);
+  }
+
+  /// The error to show when loading failed and there is nothing to display.
+  String? get loadError {
+    final state = this;
+    return transactions.isEmpty &&
+            state is TransactionFailureState &&
+            state.type == TransactionType.getAllTransactions
+        ? state.message
+        : null;
+  }
+
   TransactionState copyWith({List<TransactionModel>? transactions}) {
     return TransactionState(transactions: transactions ?? this.transactions);
   }

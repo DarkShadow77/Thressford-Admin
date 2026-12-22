@@ -15,6 +15,25 @@ class ReferralState extends Equatable {
 
   const ReferralState({required this.referral});
 
+  /// True until the first load finishes; refreshes keep showing old data.
+  bool get isFirstLoad {
+    final state = this;
+    return referral.isEmpty &&
+        (state is ReferralInitialState ||
+            state is ReferralLoadingState &&
+                state.type == ReferralType.getAllReferrals);
+  }
+
+  /// The error to show when loading failed and there is nothing to display.
+  String? get loadError {
+    final state = this;
+    return referral.isEmpty &&
+            state is ReferralFailureState &&
+            state.type == ReferralType.getAllReferrals
+        ? state.message
+        : null;
+  }
+
   ReferralState copyWith({List<ReferralModel>? referral}) {
     return ReferralState(referral: referral ?? this.referral);
   }

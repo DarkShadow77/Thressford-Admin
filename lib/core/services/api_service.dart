@@ -1,4 +1,3 @@
-import 'dart:developer';
 import 'dart:io';
 
 import 'package:dio/dio.dart';
@@ -26,8 +25,6 @@ class ApiService {
     final rawCookie = headers['set-cookie'];
 
     if (rawCookie != null) {
-      Logger().i("Cookies: $rawCookie");
-
       //Get the index of the equals symbol
       int indexOfEquals = rawCookie[0].indexOf('=');
       //Get index of the first semiColon symbol
@@ -45,16 +42,12 @@ class ApiService {
 
         //Store the token in the localStorage
         LocalStorageHelper().setAccessToken(accessToken: token);
-
-        Logger().i("Auth: $token");
       } else {
         // Optionally handle cases where the string doesn't have an equals symbol
         token = "";
 
         //Store the token in the localStorage
         LocalStorageHelper().setAccessToken(accessToken: token);
-
-        Logger().i("Auth: $token");
       }
     }
   }
@@ -74,7 +67,6 @@ class ApiService {
     final ApiResponse<T> apiResponse = ApiResponse<T>();
 
     Logger().i("Request Path ${dotenv.env["BASE_URL"]}$url");
-    Logger().i("Request body $body");
 
     try {
       // Set headers locally for this request
@@ -88,8 +80,6 @@ class ApiService {
       final requestOptions =
           options?.copyWith(headers: headers) ?? Options(headers: headers);
 
-      Logger().i("Authorization: $accessToken");
-
       final res = await dio.post(
         "${dotenv.env["BASE_URL"]}$url",
         data: body,
@@ -98,8 +88,6 @@ class ApiService {
       );
 
       final dynamic data = res.data;
-
-      Logger().i("Response $data");
 
       if (res.statusCode == 200 || res.statusCode == 201) {
         //Call the update Cookie function
@@ -119,9 +107,8 @@ class ApiService {
       }
       Logger().i("Response Successful: ${apiResponse.responseSuccessful}");
       Logger().i("Response Message: ${apiResponse.responseMessage}");
-      Logger().i("Response Body: ${apiResponse.responseBody}");
     } on DioException catch (e) {
-      Logger().e("Dio Response Full Message: ${e.response?.data}", error: e);
+      Logger().e("Request failed: ${e.type} (${e.response?.statusCode})");
       apiResponse.responseSuccessful = false;
 
       // ─── Check for network/connectivity errors first ───────────
@@ -204,7 +191,6 @@ class ApiService {
     final ApiResponse apiResponse = ApiResponse();
 
     Logger().i("Request Path ${dotenv.env["BASE_URL"]}$url");
-    Logger().i("Request body $body");
 
     try {
       // Set headers locally for this request
@@ -218,8 +204,6 @@ class ApiService {
       final requestOptions =
           options?.copyWith(headers: headers) ?? Options(headers: headers);
 
-      Logger().i("Authorization: $accessToken");
-
       final res = await dio.post(
         "${dotenv.env["BASE_URL"]}$url",
         data: body,
@@ -228,21 +212,6 @@ class ApiService {
       );
 
       final dynamic data = res.data;
-      final dynamic reqData = res.requestOptions.data;
-
-      log("Responsesss body ${res.requestOptions.data}");
-
-      if (reqData is Map) {
-        log("Request Body is a Map with ${reqData.length} fields");
-
-        reqData.forEach((key, value) {
-          log("Field: $key | Value: $value | Type: ${value.runtimeType}");
-        });
-      } else {
-        log("Request Body is NOT a Map. Type: ${reqData.runtimeType}");
-      }
-
-      Logger().i("Response body $data");
 
       if (res.statusCode == 200 || res.statusCode == 201) {
         //Call the update Cookie function
@@ -258,9 +227,8 @@ class ApiService {
       }
       Logger().i("Response Successful: ${apiResponse.responseSuccessful}");
       Logger().i("Response Message: ${apiResponse.responseMessage}");
-      Logger().i("Response Body: ${apiResponse.responseBody}");
     } on DioException catch (e) {
-      Logger().e("Dio Response Full Message: ${e.response?.data}", error: e);
+      Logger().e("Request failed: ${e.type} (${e.response?.statusCode})");
       apiResponse.responseSuccessful = false;
 
       // ─── Check for network/connectivity errors first ───────────
@@ -353,8 +321,6 @@ class ApiService {
       final requestOptions =
           options?.copyWith(headers: headers) ?? Options(headers: headers);
 
-      Logger().i("Authorization: $accessToken");
-
       final res = await dio.get(
         "${dotenv.env["BASE_URL"]}$url",
         options: requestOptions,
@@ -363,7 +329,6 @@ class ApiService {
 
       final dynamic data = res.data;
 
-      Logger().i("Response $data");
       Logger().i("Response Status Code: ${res.statusCode}");
 
       if (res.statusCode == 200 || res.statusCode == 201) {
@@ -382,9 +347,8 @@ class ApiService {
 
       Logger().i("Response Successful: ${apiResponse.responseSuccessful}");
       Logger().i("Response Message: ${apiResponse.responseMessage}");
-      Logger().i("Response Body: ${apiResponse.responseBody}");
     } on DioException catch (e) {
-      Logger().e("Dio Response Full Message: ${e.response?.data}", error: e);
+      Logger().e("Request failed: ${e.type} (${e.response?.statusCode})");
       apiResponse.responseSuccessful = false;
 
       // ─── Check for network/connectivity errors first ───────────
@@ -466,7 +430,6 @@ class ApiService {
     final ApiResponse apiResponse = ApiResponse();
 
     Logger().i("Request Path ${dotenv.env["BASE_URL"]}$url");
-    Logger().i("Request body $body");
 
     try {
       // Set headers locally for this request
@@ -477,8 +440,6 @@ class ApiService {
       final requestOptions =
           options?.copyWith(headers: headers) ?? Options(headers: headers);
 
-      Logger().i("Authorization: $accessToken");
-
       final res = await dio.patch(
         "${dotenv.env["BASE_URL"]}$url",
         data: body,
@@ -487,8 +448,6 @@ class ApiService {
       );
 
       final dynamic data = res.data;
-
-      Logger().i("Response body $data");
 
       if (res.statusCode == 200 || res.statusCode == 201) {
         //Call the update Token function
@@ -504,9 +463,8 @@ class ApiService {
       }
       Logger().i("Response Successful: ${apiResponse.responseSuccessful}");
       Logger().i("Response Message: ${apiResponse.responseMessage}");
-      Logger().i("Response Body: ${apiResponse.responseBody}");
     } on DioException catch (e) {
-      Logger().e("Dio Response Full Message: ${e.response?.data}", error: e);
+      Logger().e("Request failed: ${e.type} (${e.response?.statusCode})");
       apiResponse.responseSuccessful = false;
 
       // ─── Check for network/connectivity errors first ───────────
@@ -588,7 +546,6 @@ class ApiService {
     final ApiResponse apiResponse = ApiResponse();
 
     Logger().i("Request Path ${dotenv.env["BASE_URL"]}$url");
-    Logger().i("Request body $body");
 
     try {
       // Set headers locally for this request
@@ -599,8 +556,6 @@ class ApiService {
       final requestOptions =
           options?.copyWith(headers: headers) ?? Options(headers: headers);
 
-      Logger().i("Authorization: $accessToken");
-
       final res = await dio.put(
         "${dotenv.env["BASE_URL"]}$url",
         data: body,
@@ -609,8 +564,6 @@ class ApiService {
       );
 
       final dynamic data = res.data;
-
-      Logger().i("Response body $data");
 
       if (res.statusCode == 200 || res.statusCode == 201) {
         //Call the update Token function
@@ -626,9 +579,8 @@ class ApiService {
       }
       Logger().i("Response Successful: ${apiResponse.responseSuccessful}");
       Logger().i("Response Message: ${apiResponse.responseMessage}");
-      Logger().i("Response Body: ${apiResponse.responseBody}");
     } on DioException catch (e) {
-      Logger().e("Dio Response Full Message: ${e.response?.data}", error: e);
+      Logger().e("Request failed: ${e.type} (${e.response?.statusCode})");
       apiResponse.responseSuccessful = false;
 
       // ─── Check for network/connectivity errors first ───────────
@@ -712,7 +664,6 @@ class ApiService {
     final ApiResponse<T> apiResponse = ApiResponse<T>();
 
     Logger().i("Request Path ${dotenv.env["BASE_URL"]}$url");
-    Logger().i("Request body $body");
 
     try {
       // Set headers locally for this request
@@ -723,8 +674,6 @@ class ApiService {
       final requestOptions =
           options?.copyWith(headers: headers) ?? Options(headers: headers);
 
-      Logger().i("Authorization: $accessToken");
-
       final res = await dio.put(
         "${dotenv.env["BASE_URL"]}$url",
         data: body,
@@ -734,7 +683,6 @@ class ApiService {
 
       final dynamic data = res.data;
 
-      Logger().i("Response body $data");
       Logger().i("Response Status Code: ${res.statusCode}");
 
       if (res.statusCode == 200 || res.statusCode == 201) {
@@ -752,9 +700,8 @@ class ApiService {
       }
       Logger().i("Response Successful: ${apiResponse.responseSuccessful}");
       Logger().i("Response Message: ${apiResponse.responseMessage}");
-      Logger().i("Response Body: ${apiResponse.responseBody}");
     } on DioException catch (e) {
-      Logger().e("Dio Response Full Message: ${e.response?.data}", error: e);
+      Logger().e("Request failed: ${e.type} (${e.response?.statusCode})");
       apiResponse.responseSuccessful = false;
 
       // ─── Check for network/connectivity errors first ───────────
@@ -836,7 +783,6 @@ class ApiService {
     final ApiResponse apiResponse = ApiResponse();
 
     Logger().i("Request Path ${dotenv.env["BASE_URL"]}$url");
-    Logger().i("Request body $body");
 
     try {
       // Set headers locally for this request
@@ -847,8 +793,6 @@ class ApiService {
       final requestOptions =
           options?.copyWith(headers: headers) ?? Options(headers: headers);
 
-      Logger().i("Authorization: $accessToken");
-
       final res = await dio.delete(
         "${dotenv.env["BASE_URL"]}$url",
         data: body,
@@ -857,8 +801,6 @@ class ApiService {
       );
 
       final dynamic data = res.data;
-
-      Logger().i("Response body $data");
 
       if (res.statusCode == 200 || res.statusCode == 201) {
         //Call the update Token function
@@ -874,9 +816,8 @@ class ApiService {
       }
       Logger().i("Response Successful: ${apiResponse.responseSuccessful}");
       Logger().i("Response Message: ${apiResponse.responseMessage}");
-      Logger().i("Response Body: ${apiResponse.responseBody}");
     } on DioException catch (e) {
-      Logger().e("Dio Response Full Message: ${e.response?.data}", error: e);
+      Logger().e("Request failed: ${e.type} (${e.response?.statusCode})");
       apiResponse.responseSuccessful = false;
 
       // ─── Check for network/connectivity errors first ───────────

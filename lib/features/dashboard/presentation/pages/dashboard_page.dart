@@ -14,16 +14,15 @@ import '../../../../app/view/widgets/thessford_icon.dart';
 import '../../../../core/constants/app_assets.dart';
 import '../../../../core/constants/strings.dart';
 import '../../../../core/utils/helpers.dart';
-import '../../../referral_management/data/models/referral_status_enum.dart';
-import '../../../referral_management/data/models/response/referral_response_model.dart';
 import '../../../referral_management/presentation/bloc/referral_bloc.dart';
 import '../../../settings/data/models/admin_enum.dart';
 import '../../../settings/presentation/widgets/warning_dialog.dart';
-import '../../../user_management/data/models/response/users_response_model.dart';
 import '../../../user_management/presentation/bloc/users_bloc.dart';
 import '../../../withdrawal_request/presentation/bloc/transaction_bloc.dart';
-import '../../data/models/response/overview_response_model.dart';
 import '../bloc/dashboard_bloc.dart';
+import '../../../../app/view/widgets/motion/motion.dart';
+import '../../../../app/view/widgets/state/empty_state.dart';
+import '../../../../app/view/widgets/loading/skeleton.dart';
 
 class DashboardPage extends StatefulWidget {
   const DashboardPage({super.key});
@@ -33,14 +32,12 @@ class DashboardPage extends StatefulWidget {
 }
 
 class _DashboardPageState extends State<DashboardPage> {
-  OverviewModel overview = OverviewModel.empty();
   AdminRole currentRole = AdminRole.admin;
 
   @override
   void initState() {
     super.initState();
     final profileBloc = context.read<DashboardBloc>();
-    overview = profileBloc.state.overview;
     profileBloc.add(GetOverviewEvent());
     context.read<UsersBloc>().add(GetAllUsersEvent());
     context.read<ReferralBloc>().add(GetAllReferralEvent());
@@ -105,39 +102,45 @@ class _DashboardPageState extends State<DashboardPage> {
                 SliverPadding(
                   padding: EdgeInsets.symmetric(horizontal: 20.w),
                   sliver: SliverList(
-                    delegate: SliverChildListDelegate([
-                      SizedBox(height: 24.h),
-                      OverviewWidget(),
-                      SizedBox(height: 32.h),
-                      RichText(
-                        text: TextSpan(
-                          text: "Quick Actions",
-                          style: TextStyles.bodyMedium16(context),
+                    delegate: SliverChildListDelegate(
+                      staggered([
+                        SizedBox(height: 24.h),
+                        OverviewWidget(),
+                        SizedBox(height: 32.h),
+                        RichText(
+                          text: TextSpan(
+                            text: "Quick Actions",
+                            style: TextStyles.bodyMedium16(context),
+                          ),
                         ),
-                      ),
-                      SizedBox(height: 24.h),
-                      Wrap(
-                        spacing: 12.w,
-                        runSpacing: 12.h,
-                        crossAxisAlignment: WrapCrossAlignment.start,
-                        alignment: WrapAlignment.center,
-                        children: quickActions.map((e) {
-                          final route = e["route"] as String;
-                          final hasAccess = currentRole.canAccess(route);
-                          return SizedBox(
-                            width: (AppSize.width - 40.w - 24.w) / 3,
-                            child: QuickAction(
-                              icon: e["icon"] as String,
-                              text: e["title"] as String,
-                              isIcon: e["isIcon"] as bool,
-                              route: route,
-                              hasAccess: hasAccess,
-                            ),
-                          );
-                        }).toList(),
-                      ),
-                      SizedBox(height: 24.h),
-                    ]),
+                        SizedBox(height: 24.h),
+                        Wrap(
+                          spacing: 12.w,
+                          runSpacing: 12.h,
+                          crossAxisAlignment: WrapCrossAlignment.start,
+                          alignment: WrapAlignment.center,
+                          children: quickActions.indexed.map((item) {
+                            final (index, e) = item;
+                            final route = e["route"] as String;
+                            final hasAccess = currentRole.canAccess(route);
+                            return Entrance(
+                              index: index + 2,
+                              child: SizedBox(
+                                width: (AppSize.width - 40.w - 24.w) / 3,
+                                child: QuickAction(
+                                  icon: e["icon"] as String,
+                                  text: e["title"] as String,
+                                  isIcon: e["isIcon"] as bool,
+                                  route: route,
+                                  hasAccess: hasAccess,
+                                ),
+                              ),
+                            );
+                          }).toList(),
+                        ),
+                        SizedBox(height: 24.h),
+                      ]),
+                    ),
                   ),
                 ),
               ],
@@ -212,23 +215,10 @@ class QuickAction extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: () {
-        if (!hasAccess) {
-          warningDialog(
-            text: "You don't have permission to access this section.",
-          );
-          return;
-        }
-        if (route.isEmpty) return;
-        Navigator.pushNamed(context, route);
-      },
-      borderRadius: BorderRadius.circular(14.r),
+    return Pressable(
       child: Opacity(
         opacity: hasAccess ? 1.0 : 0.4,
-        child: Ink(
-          height: 110.h,
-          padding: EdgeInsets.symmetric(vertical: 16.h, horizontal: 14.w),
+        child: DecoratedBox(
           decoration: BoxDecoration(
             color: surfaceColor(),
             borderRadius: BorderRadius.circular(14.r),
@@ -241,44 +231,68 @@ class QuickAction extends StatelessWidget {
               ),
             ],
           ),
-          child: Column(
-            spacing: 6.h,
-            crossAxisAlignment: CrossAxisAlignment.center,
-            mainAxisAlignment: MainAxisAlignment.start,
-            children: [
-              Container(
-                height: 40.r,
-                width: 40.r,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: AppColors.dynamic05,
-                ),
-                child: Center(
-                  child: isIcon
-                      ? HugeIcon(
-                          icon: HugeIcons.strokeRoundedUserList,
-                          size: 20.sp,
-                          color: AppColors.dynamic60,
-                        )
-                      : SvgPicture.asset(
-                          icon,
-                          width: 20.w,
-                          height: 20.h,
-                          colorFilter: ColorFilter.mode(
-                            AppColors.dynamic60,
-                            BlendMode.srcIn,
-                          ),
-                        ),
+          child: Material(
+            type: MaterialType.transparency,
+            child: InkWell(
+              onTap: () async {
+                if (!hasAccess) {
+                  warningDialog(
+                    text: "You don't have permission to access this section.",
+                  );
+                  return;
+                }
+                if (route.isEmpty) return;
+                final dashboardBloc = context.read<DashboardBloc>();
+                await Navigator.pushNamed(context, route);
+                // Totals may have changed while the user was in that section.
+                if (context.mounted)
+                  dashboardBloc.add(const GetOverviewEvent());
+              },
+              borderRadius: BorderRadius.circular(14.r),
+              child: Container(
+                height: 110.h,
+                padding: EdgeInsets.symmetric(vertical: 16.h, horizontal: 14.w),
+                child: Column(
+                  spacing: 6.h,
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  mainAxisAlignment: MainAxisAlignment.start,
+                  children: [
+                    Container(
+                      height: 40.r,
+                      width: 40.r,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: AppColors.dynamic05,
+                      ),
+                      child: Center(
+                        child: isIcon
+                            ? HugeIcon(
+                                icon: HugeIcons.strokeRoundedUserList,
+                                size: 20.sp,
+                                color: AppColors.dynamic60,
+                              )
+                            : SvgPicture.asset(
+                                icon,
+                                width: 20.w,
+                                height: 20.h,
+                                colorFilter: ColorFilter.mode(
+                                  AppColors.dynamic60,
+                                  BlendMode.srcIn,
+                                ),
+                              ),
+                      ),
+                    ),
+                    RichText(
+                      textAlign: TextAlign.center,
+                      text: TextSpan(
+                        text: text,
+                        style: TextStyles.smallRegular12(context),
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              RichText(
-                textAlign: TextAlign.center,
-                text: TextSpan(
-                  text: text,
-                  style: TextStyles.smallRegular12(context),
-                ),
-              ),
-            ],
+            ),
           ),
         ),
       ),
@@ -286,99 +300,79 @@ class QuickAction extends StatelessWidget {
   }
 }
 
-class OverviewWidget extends StatefulWidget {
+class OverviewWidget extends StatelessWidget {
   const OverviewWidget({super.key});
 
   @override
-  State<OverviewWidget> createState() => _OverviewWidgetState();
-}
-
-class _OverviewWidgetState extends State<OverviewWidget> {
-  List<ReferralModel> referrals = [];
-  List<UsersModel> users = [];
-
-  double get _totalPaidCommissions => referrals
-      .where((r) {
-        final isPaid = r.commissionStatus == CommissionStatus.paid;
-        return isPaid;
-      })
-      .fold(
-        0.0,
-        (sum, r) => sum + (double.tryParse(r.expectedCommission) ?? 0),
-      );
-
-  double get _totalPendingCommissions => referrals
-      .where((r) {
-        return r.commissionStatus == CommissionStatus.pending;
-      })
-      .fold(
-        0.0,
-        (sum, r) => sum + (double.tryParse(r.expectedCommission) ?? 0),
-      );
-
-  int get _totalReferrals => referrals.length;
-  int get _totalUsers => users.length;
-  @override
   Widget build(BuildContext context) {
-    return BlocBuilder<ReferralBloc, ReferralState>(
+    return BlocBuilder<DashboardBloc, DashboardState>(
       builder: (context, state) {
-        referrals = state.referral;
-        return BlocBuilder<UsersBloc, UsersState>(
-          builder: (context, state) {
-            users = state.users;
-            return Column(
-              spacing: 12.h,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+        final overview = state.overview;
+        final loading = state.isFirstLoad;
+        if (state.loadError case final error?) {
+          return EmptyState.error(
+            compact: true,
+            message: error,
+            onAction: () =>
+                context.read<DashboardBloc>().add(const GetOverviewEvent()),
+          );
+        }
+        return Column(
+          spacing: 12.h,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              spacing: 12.w,
+              crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                Row(
-                  spacing: 12.w,
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    Expanded(
-                      child: OverviewSubWidget(
-                        title: "Total users",
-                        value: formatAmount(_totalUsers),
-                        color: isDark()
-                            ? AppColors.navyBlue
-                            : AppColors.dynamic,
-                        icon: AssetsSvgIcons.userGroup,
-                      ),
-                    ),
-                    Expanded(
-                      child: OverviewSubWidget(
-                        title: "Total Referrals",
-                        value: formatAmount(_totalReferrals),
-                        color: AppColors.orange,
-                        icon: AssetsSvgIcons.stickyNote,
-                      ),
-                    ),
-                  ],
+                Expanded(
+                  child: OverviewSubWidget(
+                    title: "Total users",
+                    loading: loading,
+                    value: overview.totalUsers,
+                    color: isDark() ? AppColors.navyBlue : AppColors.dynamic,
+                    icon: AssetsSvgIcons.userGroup,
+                  ),
                 ),
-                Row(
-                  spacing: 12.w,
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    Expanded(
-                      child: OverviewSubWidget(
-                        title: "Pending Commission",
-                        value: "£${formatAmount(_totalPendingCommissions)}",
-                        color: AppColors.primary,
-                        icon: AssetsSvgIcons.pound,
-                      ),
-                    ),
-                    Expanded(
-                      child: OverviewSubWidget(
-                        title: "Paid Commission",
-                        value: "£${formatAmount(_totalPaidCommissions)}",
-                        color: AppColors.green,
-                        icon: AssetsSvgIcons.checkCircle,
-                      ),
-                    ),
-                  ],
+                Expanded(
+                  child: OverviewSubWidget(
+                    title: "Total Referrals",
+                    loading: loading,
+                    value: overview.totalReferrals,
+                    color: AppColors.orange,
+                    icon: AssetsSvgIcons.stickyNote,
+                  ),
                 ),
               ],
-            );
-          },
+            ),
+            Row(
+              spacing: 12.w,
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Expanded(
+                  child: OverviewSubWidget(
+                    // A count, not money: pending commissions usually have no
+                    // amount set yet.
+                    title: "Pending Commissions",
+                    loading: loading,
+                    value: overview.pendingCommissions,
+                    color: AppColors.primary,
+                    icon: AssetsSvgIcons.pound,
+                  ),
+                ),
+                Expanded(
+                  child: OverviewSubWidget(
+                    title: "Paid Commission",
+                    loading: loading,
+                    value: overview.totalPaidSum,
+                    prefix: "£",
+                    color: AppColors.green,
+                    icon: AssetsSvgIcons.checkCircle,
+                  ),
+                ),
+              ],
+            ),
+          ],
         );
       },
     );
@@ -390,12 +384,16 @@ class OverviewSubWidget extends StatelessWidget {
     super.key,
     required this.title,
     required this.value,
+    this.prefix = "",
+    this.loading = false,
     required this.icon,
     required this.color,
   });
 
   final String title;
-  final String value;
+  final num value;
+  final String prefix;
+  final bool loading;
   final String icon;
   final Color color;
 
@@ -432,12 +430,13 @@ class OverviewSubWidget extends StatelessWidget {
             ),
           ),
           SizedBox(height: 12.h),
-          RichText(
-            text: TextSpan(
-              text: value,
-              style: TextStyles.titleSemiBold20(context),
-            ),
-          ),
+          loading
+              ? const Shimmer(child: Bone(width: 64, height: 23))
+              : AnimatedCount(
+                  value: value,
+                  format: (value) => "$prefix${formatAmount(value)}",
+                  style: TextStyles.titleSemiBold20(context),
+                ),
           SizedBox(height: 4.h),
           RichText(
             text: TextSpan(

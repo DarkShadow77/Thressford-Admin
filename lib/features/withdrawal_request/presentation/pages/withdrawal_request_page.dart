@@ -11,6 +11,9 @@ import '../../../../core/constants/app_colors.dart';
 import '../../data/models/transaction_enums.dart';
 import '../bloc/transaction_bloc.dart';
 import '../widgets/withdrawal_request_tile.dart';
+import '../../../../app/view/widgets/state/async_list.dart';
+import '../../../../app/view/widgets/state/empty_state.dart';
+import '../../../../app/view/widgets/loading/skeleton.dart';
 
 class WithdrawalRequestPage extends StatefulWidget {
   const WithdrawalRequestPage({super.key});
@@ -104,16 +107,20 @@ class _WithdrawalRequestPageState extends State<WithdrawalRequestPage>
                                     style: TextStyles.bodySemiBold16(context),
                                   ),
                                 ),
-                                RichText(
-                                  text: TextSpan(
-                                    text:
-                                        "${formatAmount(transactions.length)} requests",
-                                    style: TextStyles.bodyRegular16(
-                                      context,
-                                      opacity: .75,
-                                    ),
-                                  ),
-                                ),
+                                state.isFirstLoad
+                                    ? const Shimmer(
+                                        child: Bone(width: 120, height: 19),
+                                      )
+                                    : RichText(
+                                        text: TextSpan(
+                                          text:
+                                              "${formatAmount(transactions.length)} requests",
+                                          style: TextStyles.bodyRegular16(
+                                            context,
+                                            opacity: .75,
+                                          ),
+                                        ),
+                                      ),
                               ],
                             ),
                           ),
@@ -185,14 +192,20 @@ class _WithdrawalRequestPageState extends State<WithdrawalRequestPage>
                       TabViewWidget(
                         status: PaymentStatus.pending,
                         transaction: transactions,
+                        loading: state.isFirstLoad,
+                        error: state.loadError,
                       ),
                       TabViewWidget(
                         status: PaymentStatus.approved,
                         transaction: transactions,
+                        loading: state.isFirstLoad,
+                        error: state.loadError,
                       ),
                       TabViewWidget(
                         status: PaymentStatus.rejected,
                         transaction: transactions,
+                        loading: state.isFirstLoad,
+                        error: state.loadError,
                       ),
                     ],
                   ),
@@ -211,26 +224,57 @@ class TabViewWidget extends StatelessWidget {
     super.key,
     required this.status,
     required this.transaction,
+    required this.loading,
+    required this.error,
   });
 
   final PaymentStatus status;
   final List<TransactionModel> transaction;
+  final bool loading;
+  final String? error;
 
   List<TransactionModel> get filteredTransaction =>
       transaction.where((element) => element.status == status).toList();
 
   @override
   Widget build(BuildContext context) {
-    return ListView.separated(
-      itemCount: filteredTransaction.length,
-      physics: BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
+    final items = filteredTransaction;
+    final (asset, color, title, message) = switch (status) {
+      PaymentStatus.pending => (
+        AssetsSvgIcons.clock,
+        AppColors.orange,
+        "No pending requests",
+        "New withdrawal requests will appear here.",
+      ),
+      PaymentStatus.approved => (
+        AssetsSvgIcons.checkCircle,
+        AppColors.green,
+        "No transfers yet",
+        "Withdrawals you mark as transferred will appear here.",
+      ),
+      PaymentStatus.rejected => (
+        AssetsSvgIcons.note,
+        AppColors.error,
+        "No rejected requests",
+        "Withdrawals you reject will appear here.",
+      ),
+    };
+    return AsyncList(
+      loading: loading,
+      error: error,
+      onRetry: () =>
+          context.read<TransactionBloc>().add(GetAllTransactionEvent()),
       padding: EdgeInsets.symmetric(vertical: 20.h, horizontal: 20.w),
-      itemBuilder: (context, index) {
-        final transaction = filteredTransaction[index];
-
-        return WithdrawalRequestTile(transaction: transaction);
-      },
-      separatorBuilder: (_, _) => SizedBox(height: 16.h),
+      skeleton: const WithdrawalSkeleton(),
+      empty: EmptyState(
+        asset: asset,
+        color: color,
+        title: title,
+        message: message,
+      ),
+      itemCount: items.length,
+      itemBuilder: (context, index) =>
+          WithdrawalRequestTile(transaction: items[index]),
     );
   }
 }

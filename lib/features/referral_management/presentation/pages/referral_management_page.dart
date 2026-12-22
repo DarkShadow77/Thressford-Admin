@@ -17,6 +17,9 @@ import '../../../../core/utils/ui_tool_mix.dart';
 import '../../data/models/referral_status_enum.dart';
 import '../bloc/referral_bloc.dart';
 import '../widgets/referral_tile.dart';
+import '../../../../app/view/widgets/state/async_list.dart';
+import '../../../../app/view/widgets/state/empty_state.dart';
+import '../../../../app/view/widgets/loading/skeleton.dart';
 
 class ReferralManagementPage extends StatefulWidget {
   const ReferralManagementPage({super.key});
@@ -46,64 +49,59 @@ class _ReferralManagementPageState extends State<ReferralManagementPage>
     searchData.addAll(referrals);
   }
 
-  void search() {
-    setState(() {
-      searchData = referrals.where((referral) {
-        // Text search
-        bool matchesSearch =
-            searchText.isEmpty ||
-            referral.fullName.toLowerCase().contains(
-              searchText.toLowerCase(),
-            ) ||
-            referral.email.toLowerCase().contains(searchText.toLowerCase()) ||
-            referral.course.toLowerCase().contains(searchText.toLowerCase()) ||
-            referral.country.toLowerCase().contains(searchText.toLowerCase()) ||
-            referral.expectedCommission.toString().contains(searchText) ||
-            referral.referredBy.toLowerCase().contains(
-              searchText.toLowerCase(),
-            );
+  void _applyFilters() {
+    searchData = referrals.where((referral) {
+      // Text search
+      bool matchesSearch =
+          searchText.isEmpty ||
+          referral.fullName.toLowerCase().contains(searchText.toLowerCase()) ||
+          referral.email.toLowerCase().contains(searchText.toLowerCase()) ||
+          referral.course.toLowerCase().contains(searchText.toLowerCase()) ||
+          referral.country.toLowerCase().contains(searchText.toLowerCase()) ||
+          referral.expectedCommission.toString().contains(searchText) ||
+          referral.referredBy.toLowerCase().contains(searchText.toLowerCase());
 
-        // Date filter
-        bool matchesDate = true;
-        if (fromDate != null || toDate != null) {
-          DateTime referralDate = DateTime.parse(referral.createdAt);
-          // Normalize dates to compare only date part (not time)
-          DateTime referralDateOnly = DateTime(
-            referralDate.year,
-            referralDate.month,
-            referralDate.day,
+      // Date filter
+      bool matchesDate = true;
+      if (fromDate != null || toDate != null) {
+        DateTime referralDate = DateTime.parse(referral.createdAt);
+        // Normalize dates to compare only date part (not time)
+        DateTime referralDateOnly = DateTime(
+          referralDate.year,
+          referralDate.month,
+          referralDate.day,
+        );
+
+        if (fromDate != null) {
+          DateTime fromDateOnly = DateTime(
+            fromDate!.year,
+            fromDate!.month,
+            fromDate!.day,
           );
-
-          if (fromDate != null) {
-            DateTime fromDateOnly = DateTime(
-              fromDate!.year,
-              fromDate!.month,
-              fromDate!.day,
-            );
-            matchesDate =
-                matchesDate && !referralDateOnly.isBefore(fromDateOnly);
-          }
-
-          if (toDate != null) {
-            DateTime toDateOnly = DateTime(
-              toDate!.year,
-              toDate!.month,
-              toDate!.day,
-            );
-            matchesDate = matchesDate && !referralDateOnly.isAfter(toDateOnly);
-          }
+          matchesDate = matchesDate && !referralDateOnly.isBefore(fromDateOnly);
         }
 
-        // Type/Status filter
-        bool matchesType =
-            filterType.isEmpty ||
-            referral.enrollStatus.statusString.toLowerCase() ==
-                filterType.toLowerCase();
+        if (toDate != null) {
+          DateTime toDateOnly = DateTime(
+            toDate!.year,
+            toDate!.month,
+            toDate!.day,
+          );
+          matchesDate = matchesDate && !referralDateOnly.isAfter(toDateOnly);
+        }
+      }
 
-        return matchesSearch && matchesDate && matchesType;
-      }).toList();
-    });
+      // Type/Status filter
+      bool matchesType =
+          filterType.isEmpty ||
+          referral.enrollStatus.statusString.toLowerCase() ==
+              filterType.toLowerCase();
+
+      return matchesSearch && matchesDate && matchesType;
+    }).toList();
   }
+
+  void search() => setState(_applyFilters);
 
   void clearFilters() {
     setState(() {
@@ -155,10 +153,8 @@ class _ReferralManagementPageState extends State<ReferralManagementPage>
         }
       },
       builder: (context, state) {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          referrals = state.referral;
-          search();
-        });
+        referrals = state.referral;
+        _applyFilters();
         return Scaffold(
           appBar: AppBar(
             titleSpacing: 20.w,
@@ -211,16 +207,20 @@ class _ReferralManagementPageState extends State<ReferralManagementPage>
                                 style: TextStyles.bodySemiBold16(context),
                               ),
                             ),
-                            RichText(
-                              text: TextSpan(
-                                text:
-                                    "${formatAmount(searchData.length)} total referral${searchData.length != 1 ? 's' : ''}",
-                                style: TextStyles.bodyRegular16(
-                                  context,
-                                  opacity: .75,
-                                ),
-                              ),
-                            ),
+                            state.isFirstLoad
+                                ? const Shimmer(
+                                    child: Bone(width: 120, height: 19),
+                                  )
+                                : RichText(
+                                    text: TextSpan(
+                                      text:
+                                          "${formatAmount(searchData.length)} total referral${searchData.length != 1 ? 's' : ''}",
+                                      style: TextStyles.bodyRegular16(
+                                        context,
+                                        opacity: .75,
+                                      ),
+                                    ),
+                                  ),
                           ],
                         ),
                       ),
@@ -355,46 +355,29 @@ class _ReferralManagementPageState extends State<ReferralManagementPage>
                       ),
                     ),
                   Expanded(
-                    child: searchData.isEmpty
-                        ? Center(
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Icon(
-                                  Icons.search_off,
-                                  size: 48.sp,
-                                  color: AppColors.dynamic50,
-                                ),
-                                SizedBox(height: 16.h),
-                                Text(
-                                  "No referrals found",
-                                  style: TextStyles.bodyRegular16(
-                                    context,
-                                    opacity: 0.5,
-                                  ),
-                                ),
-                                if (fromDate != null ||
-                                    toDate != null ||
-                                    filterType.isNotEmpty)
-                                  TextButton(
-                                    onPressed: clearFilters,
-                                    child: Text("Clear filters"),
-                                  ),
-                              ],
+                    child: AsyncList(
+                      loading: state.isFirstLoad,
+                      error: state.loadError,
+                      onRetry: () => context.read<ReferralBloc>().add(
+                        GetAllReferralEvent(),
+                      ),
+                      skeleton: const ReferralSkeleton(showEdit: true),
+                      empty: referrals.isEmpty
+                          ? EmptyState(
+                              asset: AssetsSvgIcons.stickyNote,
+                              color: AppColors.orange,
+                              title: "No referrals yet",
+                              message:
+                                  "New referrals will appear here as soon as they are submitted.",
+                            )
+                          : EmptyState.noResults(
+                              actionLabel: "Clear filters",
+                              onAction: clearFilters,
                             ),
-                          )
-                        : ListView.separated(
-                            itemCount: searchData.length,
-                            physics: BouncingScrollPhysics(
-                              parent: AlwaysScrollableScrollPhysics(),
-                            ),
-                            padding: EdgeInsets.symmetric(vertical: 32.h),
-                            itemBuilder: (context, index) {
-                              final referral = searchData[index];
-                              return ReferralTile(referral: referral);
-                            },
-                            separatorBuilder: (_, _) => SizedBox(height: 16.h),
-                          ),
+                      itemCount: searchData.length,
+                      itemBuilder: (context, index) =>
+                          ReferralTile(referral: searchData[index]),
+                    ),
                   ),
                 ],
               ),

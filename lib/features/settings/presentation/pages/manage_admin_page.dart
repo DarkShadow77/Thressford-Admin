@@ -12,6 +12,10 @@ import '../../../../core/utils/ui_tool_mix.dart';
 import '../../data/models/admin_enum.dart';
 import '../bloc/admin_bloc.dart';
 import '../widgets/admin_tile.dart';
+import '../../../../app/view/widgets/state/async_list.dart';
+import '../../../../app/view/widgets/state/empty_state.dart';
+import '../../../../app/view/widgets/loading/skeleton.dart';
+import '../../../../core/constants/app_assets.dart';
 
 class ManageAdminPage extends StatefulWidget {
   const ManageAdminPage({super.key});
@@ -105,17 +109,6 @@ class _ManageAdminPageState extends State<ManageAdminPage> with UIToolMixin {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         SizedBox(height: 32.h),
-                        if (admins.isEmpty) ...[
-                          RichText(
-                            textAlign: TextAlign.center,
-                            text: TextSpan(
-                              text:
-                                  "No admin. When you add new admins, they will appear here",
-                              style: TextStyles.bodySemiBold16(context),
-                            ),
-                          ),
-                          SizedBox(height: 124.h),
-                        ],
                         IconTextButton(
                           onPressed: () => Navigator.pushNamed(
                             context,
@@ -124,25 +117,27 @@ class _ManageAdminPageState extends State<ManageAdminPage> with UIToolMixin {
                           text: "Create New Admin",
                           color: AppColors.primary,
                         ),
-                        if (admins.isNotEmpty)
-                          Expanded(
-                            child: ListView.separated(
-                              itemCount: admins.length,
-                              physics: BouncingScrollPhysics(
-                                parent: AlwaysScrollableScrollPhysics(),
-                              ),
-                              padding: EdgeInsets.symmetric(vertical: 32.h),
-                              itemBuilder: (context, index) {
-                                final admin = admins[index];
-                                return AdminTile(
-                                  admin: admin,
-                                  currentUserRole: currentRole,
-                                );
-                              },
-                              separatorBuilder: (_, _) =>
-                                  SizedBox(height: 16.h),
+                        Expanded(
+                          child: AsyncList(
+                            loading: state.isFirstLoad,
+                            error: state.loadError,
+                            onRetry: () => context.read<AdminBloc>().add(
+                              GetAllAdminEvent(),
+                            ),
+                            skeleton: const AdminSkeleton(),
+                            empty: EmptyState(
+                              asset: AssetsSvgIcons.userGroup,
+                              title: "No admins yet",
+                              message:
+                                  "When you add new admins, they will appear here.",
+                            ),
+                            itemCount: admins.length,
+                            itemBuilder: (context, index) => AdminTile(
+                              admin: admins[index],
+                              currentUserRole: currentRole,
                             ),
                           ),
+                        ),
                       ],
                     ),
                   ),

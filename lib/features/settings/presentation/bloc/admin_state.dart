@@ -8,6 +8,24 @@ class AdminState extends Equatable {
 
   const AdminState({required this.admins});
 
+  /// True until the first load finishes; refreshes keep showing old data.
+  bool get isFirstLoad {
+    final state = this;
+    return admins.isEmpty &&
+        (state is AdminInitialState ||
+            state is AdminLoadingState && state.type == AdminType.getAllAdmins);
+  }
+
+  /// The error to show when loading failed and there is nothing to display.
+  String? get loadError {
+    final state = this;
+    return admins.isEmpty &&
+            state is AdminFailureState &&
+            state.type == AdminType.getAllAdmins
+        ? state.message
+        : null;
+  }
+
   AdminState copyWith({List<AdminModel>? admins}) {
     return AdminState(admins: admins ?? this.admins);
   }
